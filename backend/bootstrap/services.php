@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Explicit wiring of every service. Returns a function that builds a
+ * Container for the given configuration.
+ */
+
+use App\Controllers\Api\GladiatorController;
+use App\Controllers\Api\SchoolController;
+use App\Controllers\Api\SessionController;
+use App\Controllers\Api\TraderController;
+use App\Controllers\HealthController;
+use App\Controllers\Web\AuthController;
+use App\Controllers\Web\LandingController;
+use App\Controllers\Web\ShellController;
+use App\Core\Clock;
+use App\Core\Container;
+use App\Core\Csrf;
+use App\Core\Database;
+use App\Core\ErrorHandler;
+use App\Core\Kernel;
+use App\Core\Routing\Router;
+use App\Core\Session\NativeSession;
+use App\Core\Session\Session;
+use App\Core\SystemClock;
+use App\Core\View;
+use App\Domain\Gladiators\GladiatorGenerator;
+use App\Domain\Gladiators\TraitScale;
+use App\Domain\Trader\TraderRules;
+use App\Domain\Trader\TraderSchedule;
+use App\Middleware\Authenticate;
+use App\Middleware\RedirectIfAuthenticated;
+use App\Middleware\StartSession;
+use App\Middleware\VerifyCsrf;
+use App\Presenters\GladiatorPresenter;
+use App\Repositories\BuildingRepository;
+use App\Repositories\GladiatorRepository;
+use App\Repositories\LedgerRepository;
+use App\Repositories\SchoolRepository;
+use App\Repositories\TraderOfferRepository;
+use App\Repositories\UserRepository;
+use App\Services\Auth\AuthService;
+use App\Services\Auth\RegistrationService;
+use App\Services\Gladiators\GladiatorService;
+use App\Services\School\SchoolService;
+use App\Services\Trader\TraderService;
+use App\Validators\RegistrationValidator;
+use Random\Randomizer;
+
+return static function (array $config): Container {
+    $c = new Container();
+    $balance = $config['balance'];
+
+    // Core
+    $c->set(Database::class, static fn () => new Database($config['database']));
+    $c->set(View::class, static fn () => new View($config['paths']['views']));
+    $c->set(Session::class, static fn () => new NativeSession($config['session']));
+    $c->set(Csrf::class, static fn (Container $c) => new Csrf($c->get(Session::class)));
+    $c->set(Clock::class, static fn () => new SystemClock());
+    // Default engine (CSPRNG). Combat will use its own seeded engine for determinism.
+    $c->set(Randomizer::class, static fn () => new Randomizer());
+    $c->set(ErrorHandler::class, static fn (Container $c) => new ErrorHandler($c->get(View::class), $config['debug']));
+    $c->set(Router::class, static function () {
+        $router = new Router();
+        (require dirname(__DIR__) . '/routes/web.php')($router);
+        (require dirname(__DIR__) . '/routes/api.php')($router);
+
+        return $router;
+    });
+    $c->set(Kernel::class, static fn (Container $c) => new Kernel(
+        $c->get(Router::class),
+        $c,
+        $c->get(ErrorHandler::class),
+        [StartSession::class, VerifyCsrf::class],
+    ));
+
+    // Middleware
+    $c->set(StartSession::class, static fn (Container $c) => new StartSession($c->get(Session::class)));
+    $c->set(VerifyCsrf::class, static fn (Container $c) => new VerifyCsrf($c->get(Csrf::class)));
+    $c->set(Authenticate::class, static fn (Container $c) => new Authenticate($c->get(AuthService::class)));
+    $c->set(RedirectIfAuthenticated::class, static fn (Container $c) => new RedirectIfAuthenticated($c->get(AuthService::class)));
+
+    // Domain rules (values from config/balance.php)
+    $c->set(TraitScale::class, static fn () => new TraitScale($balance['gladiators']['trait_descriptors']));
+    $c->set(GladiatorGenerator::class, static fn (Container $c) => new GladiatorGenerator(
+        $c->get(Randomizer::class),
+        $balance['slave_trader']['classes'],
+        $balance['gladiators']['trait_rolls'],
+        $balance['gladiators']['base_max_health'],
+    ));
+    $c->set(TraderRules::class, static fn () => new TraderRules(
+        $balance['slave_trader']['offers_by_level'],
+        $balance['slave_trader']['price_base'],
+        $balance['slave_trader']['price_per_trait_point'],
+    ));
+    $c->set(TraderSchedule::class, static fn () => new TraderSchedule($balance['slave_trader']['batch_hours']));
+
+    // Repositories
+    foreach ([
+        UserRepository::class,
+        SchoolRepository::class,
+        BuildingRepository::class,
+        LedgerRepository::class,
+        GladiatorRepository::class,
+        TraderOfferRepository::class,
+    ] as $repository) {
+        $c->set($repository, static fn (Container $c) => new $repository($c->get(Database::class)));
+    }
+
+    // Services
+    $c->set(RegistrationValidator::class, static fn () => new RegistrationValidator());
+    $c->set(AuthService::class, static fn (Container $c) => new AuthService(
+        $c->get(UserRepository::class),
+        $c->get(Session::class),
+        $c->get(Csrf::class),
+    ));
+    $c->set(SchoolService::class, static fn (Container $c) => new SchoolService(
+        $c->get(Database::class),
+        $c->get(SchoolRepository::class),
+        $c->get(BuildingRepository::class),
+        $c->get(LedgerRepository::class),
+        $c->get(GladiatorRepository::class),
+        $balance['economy']['starting_balance'],
+    ));
+    $c->set(RegistrationService::class, static fn (Container $c) => new RegistrationService(
+        $c->get(Database::class),
+        $c->get(UserRepository::class),
+        $c->get(SchoolService::class),
+        $c->get(RegistrationValidator::class),
+    ));
+    $c->set(GladiatorService::class, static fn (Container $c) => new GladiatorService(
+        $c->get(Database::class),
+        $c->get(SchoolRepository::class),
+        $c->get(GladiatorRepository::class),
+        $c->get(Clock::class),
+    ));
+    $c->set(TraderService::class, static fn (Container $c) => new TraderService(
+        $c->get(Database::class),
+        $c->get(SchoolRepository::class),
+        $c->get(BuildingRepository::class),
+        $c->get(GladiatorRepository::class),
+        $c->get(TraderOfferRepository::class),
+        $c->get(LedgerRepository::class),
+        $c->get(GladiatorGenerator::class),
+        $c->get(TraderRules::class),
+        $c->get(TraderSchedule::class),
+        $c->get(Clock::class),
+    ));
+
+    // Presenters
+    $c->set(GladiatorPresenter::class, static fn (Container $c) => new GladiatorPresenter($c->get(TraitScale::class)));
+
+    // Controllers
+    $c->set(HealthController::class, static fn (Container $c) => new HealthController($c->get(Database::class)));
+    $c->set(LandingController::class, static fn (Container $c) => new LandingController(
+        $c->get(View::class),
+        $c->get(AuthService::class),
+        $c->get(Csrf::class),
+    ));
+    $c->set(AuthController::class, static fn (Container $c) => new AuthController(
+        $c->get(View::class),
+        $c->get(AuthService::class),
+        $c->get(RegistrationService::class),
+        $c->get(Csrf::class),
+    ));
+    $c->set(ShellController::class, static fn (Container $c) => new ShellController(
+        $c->get(View::class),
+        $c->get(Csrf::class),
+    ));
+    $c->set(SessionController::class, static fn (Container $c) => new SessionController(
+        $c->get(AuthService::class),
+        $c->get(Csrf::class),
+    ));
+    $c->set(SchoolController::class, static fn (Container $c) => new SchoolController(
+        $c->get(SchoolService::class),
+        $balance['economy']['currency'],
+    ));
+    $c->set(GladiatorController::class, static fn (Container $c) => new GladiatorController(
+        $c->get(GladiatorService::class),
+        $c->get(GladiatorPresenter::class),
+    ));
+    $c->set(TraderController::class, static fn (Container $c) => new TraderController(
+        $c->get(TraderService::class),
+        $c->get(GladiatorPresenter::class),
+    ));
+
+    return $c;
+};

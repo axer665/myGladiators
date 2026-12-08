@@ -1,0 +1,7 @@
+.env
+/backend/vendor/
+/backend/.phpunit.cache/
+/frontend/node_modules/
+.idea/
+.vscode/
+*.log

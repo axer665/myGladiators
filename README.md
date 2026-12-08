@@ -1,0 +1,83 @@
+# Gladiator School
+
+An online gladiator-school management game. PHP 8.4 (custom MVC), PostgreSQL, nginx, Docker Compose,
+and a vanilla JavaScript frontend with a small custom virtual DOM and state store.
+
+- Specification: [`docs/`](docs/README.md)
+- Analysis and roadmap: [`docs/05-technical-analysis.md`](docs/05-technical-analysis.md)
+- Decisions taken during implementation: [`docs/decisions.md`](docs/decisions.md)
+
+## Status
+
+| Phase | Scope | State |
+|---|---|---|
+| 1 | Docker Compose (nginx, php-fpm, postgres), Composer, migrations, `/health` | Done |
+| 2 | Core framework: router, request/response, middleware, views, DB, errors | Done |
+| 3 | Registration, login, logout, sessions, CSRF, landing page, protected shell | Done |
+| 4 | Frontend core: virtual DOM, state stores, HTTP client, client router, shell | Done |
+| 5 | School: denarii balance and ledger, five buildings at level 1, barracks capacity, roster, release | Done |
+| 6 | Slave trader: per-school 3-hour batches, trait-based prices, purchase | Done |
+| 7 | Forge and equipment | Blocked on G-8, G-9, G-10 |
+| 8+ | Combat design, simulator, arena, replay, massage room, healer | Blocked on combat questions (C-1 …) |
+
+All balance numbers are provisional and live in `backend/config/balance.php`.
+Local test accounts used for browser checks are listed in `backend/database/seeds/dev-accounts.md`.
+
+## Requirements
+
+Docker Desktop (or Docker Engine with the Compose plugin). Nothing else needs to be installed on the host.
+
+## First run
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edit `.env` and set `DB_PASSWORD`. Then:
+
+```powershell
+docker compose up -d --build
+```
+
+The first start installs Composer packages and applies migrations. Open http://localhost:8080
+(or the `APP_PORT` you set). Health check: http://localhost:8080/health
+
+## Tests
+
+Backend (PHPUnit; unit, integration, and API tests against the separate test database):
+
+```powershell
+docker compose exec php vendor/bin/phpunit
+```
+
+Frontend (Node's built-in test runner, no npm packages):
+
+```powershell
+docker compose run --rm node
+```
+
+## Useful commands
+
+```powershell
+docker compose exec php php database/migrate.php
+```
+
+```powershell
+docker compose logs -f php
+```
+
+The test database is created only when the postgres volume is first initialised. If you created the
+volume before that script existed, create it once:
+
+```powershell
+docker compose exec postgres sh -c 'createdb -U "$POSTGRES_USER" "$DB_TEST_DATABASE"'
+```
+
+## Layout
+
+```text
+backend/    PHP application (app/Core = framework, Controllers, Services, Repositories, Views)
+frontend/   static JS/CSS served by nginx under /static/ (src/core = vdom, state, http)
+docker/     nginx, php, and postgres configuration
+docs/       specification, analysis, decision log
+```

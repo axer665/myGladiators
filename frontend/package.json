@@ -1,0 +1,9 @@
+{
+  "name": "gladiators-frontend",
+  "private": true,
+  "type": "module",
+  "description": "No dependencies. Tests use Node's built-in runner: node --test",
+  "scripts": {
+    "test": "node --test"
+  }
+}
