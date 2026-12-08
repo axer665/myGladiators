@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Controllers\Api\ArenaController;
 use App\Controllers\Api\GladiatorController;
 use App\Controllers\Api\SchoolController;
 use App\Controllers\Api\SessionController;
@@ -22,6 +23,17 @@ return static function (Router $router): void {
 
             $router->get('/trader/offers', [TraderController::class, 'offers']);
             $router->post('/trader/offers/{id:\d+}/purchase', [TraderController::class, 'purchase']);
+
+            $router->get('/arena', [ArenaController::class, 'index']);
+            $router->post('/arena/requests', [ArenaController::class, 'create']);
+            $router->get('/arena/requests/{id:\d+}', [ArenaController::class, 'show']);
+            $router->post('/arena/requests/{id:\d+}/join', [ArenaController::class, 'join']);
+            $router->post('/arena/requests/{id:\d+}/leave', [ArenaController::class, 'leave']);
+            $router->post('/arena/requests/{id:\d+}/cancel', [ArenaController::class, 'cancel']);
+            $router->post('/arena/requests/{id:\d+}/lineup', [ArenaController::class, 'lineup']);
+            $router->post('/arena/requests/{id:\d+}/ready', [ArenaController::class, 'ready']);
+
+            $router->get('/battles/{id:\d+}', [ArenaController::class, 'battle']);
         });
     });
 };

@@ -7,6 +7,7 @@ declare(strict_types=1);
  * Container for the given configuration.
  */
 
+use App\Controllers\Api\ArenaController;
 use App\Controllers\Api\GladiatorController;
 use App\Controllers\Api\SchoolController;
 use App\Controllers\Api\SessionController;
@@ -26,7 +27,11 @@ use App\Core\Session\NativeSession;
 use App\Core\Session\Session;
 use App\Core\SystemClock;
 use App\Core\View;
+use App\Domain\Arena\ArenaRewards;
+use App\Domain\Combat\BattleSimulator;
+use App\Domain\Combat\CombatRules;
 use App\Domain\Gladiators\GladiatorGenerator;
+use App\Domain\Gladiators\HealthRecovery;
 use App\Domain\Gladiators\TraitScale;
 use App\Domain\Trader\TraderRules;
 use App\Domain\Trader\TraderSchedule;
@@ -34,18 +39,23 @@ use App\Middleware\Authenticate;
 use App\Middleware\RedirectIfAuthenticated;
 use App\Middleware\StartSession;
 use App\Middleware\VerifyCsrf;
+use App\Presenters\ArenaPresenter;
 use App\Presenters\GladiatorPresenter;
+use App\Repositories\ArenaRequestRepository;
+use App\Repositories\BattleRepository;
 use App\Repositories\BuildingRepository;
 use App\Repositories\GladiatorRepository;
 use App\Repositories\LedgerRepository;
 use App\Repositories\SchoolRepository;
 use App\Repositories\TraderOfferRepository;
 use App\Repositories\UserRepository;
+use App\Services\Arena\ArenaService;
 use App\Services\Auth\AuthService;
 use App\Services\Auth\RegistrationService;
 use App\Services\Gladiators\GladiatorService;
 use App\Services\School\SchoolService;
 use App\Services\Trader\TraderService;
+use App\Validators\ArenaValidator;
 use App\Validators\RegistrationValidator;
 use Random\Randomizer;
 
@@ -59,7 +69,7 @@ return static function (array $config): Container {
     $c->set(Session::class, static fn () => new NativeSession($config['session']));
     $c->set(Csrf::class, static fn (Container $c) => new Csrf($c->get(Session::class)));
     $c->set(Clock::class, static fn () => new SystemClock());
-    // Default engine (CSPRNG). Combat will use its own seeded engine for determinism.
+    // Default engine (CSPRNG). Battles draw their seed from it; the simulator uses its own seeded engine.
     $c->set(Randomizer::class, static fn () => new Randomizer());
     $c->set(ErrorHandler::class, static fn (Container $c) => new ErrorHandler($c->get(View::class), $config['debug']));
     $c->set(Router::class, static function () {
@@ -96,6 +106,13 @@ return static function (array $config): Container {
         $balance['slave_trader']['price_per_trait_point'],
     ));
     $c->set(TraderSchedule::class, static fn () => new TraderSchedule($balance['slave_trader']['batch_hours']));
+    $c->set(HealthRecovery::class, static fn () => new HealthRecovery($balance['arena']['recovery_per_hour']));
+    $c->set(ArenaRewards::class, static fn () => new ArenaRewards(
+        $balance['arena']['rewards']['win'],
+        $balance['arena']['rewards']['draw'],
+        $balance['arena']['rewards']['loss'],
+    ));
+    $c->set(BattleSimulator::class, static fn () => new BattleSimulator(new CombatRules($balance['combat'])));
 
     // Repositories
     foreach ([
@@ -105,6 +122,8 @@ return static function (array $config): Container {
         LedgerRepository::class,
         GladiatorRepository::class,
         TraderOfferRepository::class,
+        ArenaRequestRepository::class,
+        BattleRepository::class,
     ] as $repository) {
         $c->set($repository, static fn (Container $c) => new $repository($c->get(Database::class)));
     }
@@ -134,6 +153,8 @@ return static function (array $config): Container {
         $c->get(Database::class),
         $c->get(SchoolRepository::class),
         $c->get(GladiatorRepository::class),
+        $c->get(ArenaRequestRepository::class),
+        $c->get(HealthRecovery::class),
         $c->get(Clock::class),
     ));
     $c->set(TraderService::class, static fn (Container $c) => new TraderService(
@@ -149,8 +170,24 @@ return static function (array $config): Container {
         $c->get(Clock::class),
     ));
 
+    $c->set(ArenaValidator::class, static fn () => new ArenaValidator($balance['arena']['formats']));
+    $c->set(ArenaService::class, static fn (Container $c) => new ArenaService(
+        $c->get(Database::class),
+        $c->get(SchoolRepository::class),
+        $c->get(GladiatorRepository::class),
+        $c->get(ArenaRequestRepository::class),
+        $c->get(BattleRepository::class),
+        $c->get(LedgerRepository::class),
+        $c->get(BattleSimulator::class),
+        $c->get(HealthRecovery::class),
+        $c->get(ArenaRewards::class),
+        $c->get(Randomizer::class),
+        $c->get(Clock::class),
+    ));
+
     // Presenters
     $c->set(GladiatorPresenter::class, static fn (Container $c) => new GladiatorPresenter($c->get(TraitScale::class)));
+    $c->set(ArenaPresenter::class, static fn (Container $c) => new ArenaPresenter($c->get(GladiatorPresenter::class)));
 
     // Controllers
     $c->set(HealthController::class, static fn (Container $c) => new HealthController($c->get(Database::class)));
@@ -184,6 +221,14 @@ return static function (array $config): Container {
     $c->set(TraderController::class, static fn (Container $c) => new TraderController(
         $c->get(TraderService::class),
         $c->get(GladiatorPresenter::class),
+    ));
+    $c->set(ArenaController::class, static fn (Container $c) => new ArenaController(
+        $c->get(ArenaService::class),
+        $c->get(ArenaValidator::class),
+        $c->get(ArenaPresenter::class),
+        $balance['arena']['formats'],
+        $balance['slave_trader']['classes'],
+        $balance['arena']['rewards'],
     ));
 
     return $c;

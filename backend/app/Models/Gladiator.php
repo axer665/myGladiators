@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Domain\Gladiators\GladiatorClass;
+use App\Domain\Gladiators\HealthRecovery;
 use App\Domain\Gladiators\Traits;
 use DateTimeImmutable;
 
@@ -20,6 +21,7 @@ final readonly class Gladiator
         public int $currentHealth,
         public string $status,
         public DateTimeImmutable $acquiredAt,
+        public DateTimeImmutable $healthUpdatedAt,
     ) {
     }
 
@@ -38,6 +40,7 @@ final readonly class Gladiator
             (int) $row['current_health'],
             (string) $row['status'],
             new DateTimeImmutable((string) $row['acquired_at']),
+            new DateTimeImmutable((string) $row['health_updated_at']),
         );
     }
 
@@ -47,5 +50,21 @@ final readonly class Gladiator
     public function maxHealth(): int
     {
         return $this->baseMaxHealth;
+    }
+
+    /**
+     * The same gladiator with natural recovery up to $now applied to current health (D-39).
+     */
+    public function recoveredAt(HealthRecovery $recovery, DateTimeImmutable $now): self
+    {
+        $health = $recovery->current($this->currentHealth, $this->maxHealth(), $this->healthUpdatedAt, $now);
+        if ($health === $this->currentHealth) {
+            return $this;
+        }
+
+        return new self(
+            $this->id, $this->schoolId, $this->name, $this->class, $this->traits, $this->baseMaxHealth,
+            $health, $this->status, $this->acquiredAt, $this->healthUpdatedAt,
+        );
     }
 }

@@ -31,5 +31,7 @@ return static function (Router $router): void {
         $router->get('/school/gladiators/{id:\d+}', [ShellController::class, 'show']);
         $router->get('/school/trader', [ShellController::class, 'show']);
         $router->get('/arena', [ShellController::class, 'show']);
+        $router->get('/arena/requests/{id:\d+}', [ShellController::class, 'show']);
+        $router->get('/arena/battles/{id:\d+}', [ShellController::class, 'show']);
     });
 };

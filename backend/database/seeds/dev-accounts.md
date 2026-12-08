@@ -6,3 +6,4 @@ in the browser. They exist only in the local `gladiators` database. Never use th
 | Username | Email | Password |
 |---|---|---|
 | devtester | devtester@example.test | arena-test-pass-41 |
+| devrival | devrival@example.test | rival-114bda8bdd9a |

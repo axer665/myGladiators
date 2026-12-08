@@ -47,4 +47,27 @@ final class SchoolRepository
     {
         $this->db->execute('UPDATE schools SET balance = ? WHERE id = ?', [$balance, $schoolId]);
     }
+
+    /**
+     * Locks several school rows in id order (a fixed order, so two transactions cannot deadlock).
+     *
+     * @param list<int> $ids
+     * @return array<int, School> keyed by school id
+     */
+    public function findByIdsForUpdate(array $ids): array
+    {
+        $ids = array_values(array_unique($ids));
+        sort($ids);
+        $placeholders = implode(', ', array_fill(0, count($ids), '?'));
+        $schools = [];
+        foreach ($this->db->fetchAll(
+            'SELECT ' . self::COLUMNS . " FROM schools WHERE id IN ({$placeholders}) ORDER BY id FOR UPDATE",
+            $ids,
+        ) as $row) {
+            $school = School::fromRow($row);
+            $schools[$school->id] = $school;
+        }
+
+        return $schools;
+    }
 }

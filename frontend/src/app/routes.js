@@ -9,6 +9,8 @@ export const routes = [
   { name: 'gladiator', path: '/school/gladiators/:id', section: 'school' },
   { name: 'trader', path: '/school/trader', section: 'school' },
   { name: 'arena', path: '/arena', section: 'arena' },
+  { name: 'arenaRequest', path: '/arena/requests/:id', section: 'arena' },
+  { name: 'battle', path: '/arena/battles/:id', section: 'arena' },
 ];
 
 export function sectionOf(routeName) {

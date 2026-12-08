@@ -6,9 +6,12 @@ namespace App\Services\Gladiators;
 
 use App\Core\Clock;
 use App\Core\Database;
+use App\Core\Exceptions\BusinessRuleException;
 use App\Core\Exceptions\NotFoundException;
+use App\Domain\Gladiators\HealthRecovery;
 use App\Models\Gladiator;
 use App\Models\School;
+use App\Repositories\ArenaRequestRepository;
 use App\Repositories\GladiatorRepository;
 use App\Repositories\SchoolRepository;
 
@@ -22,30 +25,38 @@ final class GladiatorService
         private readonly Database $db,
         private readonly SchoolRepository $schools,
         private readonly GladiatorRepository $gladiators,
+        private readonly ArenaRequestRepository $arenaRequests,
+        private readonly HealthRecovery $recovery,
         private readonly Clock $clock,
     ) {
     }
 
     /**
-     * @return list<Gladiator>
+     * @return list<Gladiator> with natural recovery applied (D-39)
      */
     public function list(int $userId): array
     {
-        return $this->gladiators->listActive($this->school($userId)->id);
+        $now = $this->clock->now();
+
+        return array_map(
+            fn (Gladiator $g): Gladiator => $g->recoveredAt($this->recovery, $now),
+            $this->gladiators->listActive($this->school($userId)->id),
+        );
     }
 
     public function get(int $userId, int $gladiatorId): Gladiator
     {
-        return $this->gladiators->findActive($this->school($userId)->id, $gladiatorId)
+        $gladiator = $this->gladiators->findActive($this->school($userId)->id, $gladiatorId)
             ?? throw new NotFoundException('Gladiator not found.');
+
+        return $gladiator->recoveredAt($this->recovery, $this->clock->now());
     }
 
     /**
      * D-28: the gladiator leaves permanently and no coins are refunded.
+     * Refused while the gladiator stands in an open arena request.
      *
-     * Rules still to add with later phases (nothing exists yet for them to check):
-     *  - equipment returns to the school inventory (forge phase);
-     *  - release is refused while the gladiator is committed to a match (arena phase).
+     * Still to add with the forge phase: equipment returns to the school inventory.
      */
     public function release(int $userId, int $gladiatorId): void
     {
@@ -53,6 +64,12 @@ final class GladiatorService
             $school = $this->schools->findByUserIdForUpdate($userId) ?? throw new NotFoundException('School not found.');
             $gladiator = $this->gladiators->findActive($school->id, $gladiatorId)
                 ?? throw new NotFoundException('Gladiator not found.');
+            if ($this->arenaRequests->requestOfGladiator($gladiator->id) !== null) {
+                throw new BusinessRuleException(
+                    'gladiator_in_arena',
+                    "{$gladiator->name} is entered in an arena request. Leave or cancel that request first.",
+                );
+            }
 
             $this->gladiators->markReleased($gladiator->id, $this->clock->now());
         });

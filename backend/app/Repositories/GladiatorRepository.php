@@ -13,7 +13,7 @@ use DateTimeImmutable;
 final class GladiatorRepository
 {
     private const string COLUMNS = 'id, school_id, name, class, strength, agility, accuracy, endurance,
-        base_max_health, current_health, status, acquired_at';
+        base_max_health, current_health, status, acquired_at, health_updated_at';
 
     public function __construct(private readonly Database $db)
     {
@@ -74,6 +74,30 @@ final class GladiatorRepository
         $this->db->execute(
             "UPDATE gladiators SET status = 'released', released_at = ? WHERE id = ? AND status = 'active'",
             [$at->format(DATE_ATOM), $id],
+        );
+    }
+
+    /**
+     * Locks the gladiator row until the transaction ends.
+     */
+    public function findActiveForUpdate(int $schoolId, int $id): ?Gladiator
+    {
+        $row = $this->db->fetchOne(
+            'SELECT ' . self::COLUMNS . " FROM gladiators WHERE id = ? AND school_id = ? AND status = 'active' FOR UPDATE",
+            [$id, $schoolId],
+        );
+
+        return $row === null ? null : Gladiator::fromRow($row);
+    }
+
+    /**
+     * Stores current health as of $at; natural recovery continues from that moment.
+     */
+    public function updateHealth(int $id, int $health, DateTimeImmutable $at): void
+    {
+        $this->db->execute(
+            'UPDATE gladiators SET current_health = ?, health_updated_at = ? WHERE id = ?',
+            [$health, $at->format(DATE_ATOM), $id],
         );
     }
 }

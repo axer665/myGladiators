@@ -18,7 +18,12 @@ and a vanilla JavaScript frontend with a small custom virtual DOM and state stor
 | 5 | School: denarii balance and ledger, five buildings at level 1, barracks capacity, roster, release | Done |
 | 6 | Slave trader: per-school 3-hour batches, trait-based prices, purchase | Done |
 | 7 | Forge and equipment | Blocked on G-8, G-9, G-10 |
-| 8+ | Combat design, simulator, arena, replay, massage room, healer | Blocked on combat questions (C-1 …) |
+| 8 | Combat design: 100 ms ticks, event log schema v1, provisional numbers (`docs/06-combat-design.md`) | Done |
+| 9–10 | Deterministic 1x1 simulator with all six class mechanics and three strategy presets | Done |
+| 11 | Arena 1x1: requests, join/leave/cancel, lineups, ready reset, battle in one transaction, rewards, natural health recovery | Done |
+| 12 | Canvas replay of the server event log (play, pause, seek, speed, combat feed) | Done |
+| 13 | 2x2 battles | Blocked on C-7 (targeting) |
+| 14 | Massage room, healer, injuries | Blocked on G-11, G-12, C-9 |
 
 All balance numbers are provisional and live in `backend/config/balance.php`.
 Local test accounts used for browser checks are listed in `backend/database/seeds/dev-accounts.md`.
