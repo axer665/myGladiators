@@ -71,6 +71,15 @@ use App\Domain\School\MassageRoom;
 use App\Presenters\MassagePresenter;
 use App\Services\School\MassageService;
 use App\Validators\MassageValidator;
+use App\Controllers\Api\ForgeController;
+use App\Domain\Forge\EquipmentGenerator;
+use App\Domain\Forge\ForgeRules;
+use App\Presenters\EquipmentPresenter;
+use App\Presenters\ForgePresenter;
+use App\Repositories\EquipmentRepository;
+use App\Services\Forge\EquipmentService;
+use App\Services\Forge\ForgeService;
+use App\Validators\EquipmentValidator;
 use App\Controllers\Api\TournamentController;
 use App\Services\Auth\AuthService;
 use App\Services\Auth\RegistrationService;
@@ -150,6 +159,7 @@ return static function (array $config): Container {
         LedgerRepository::class,
         GladiatorRepository::class,
         TraderOfferRepository::class,
+        EquipmentRepository::class,
         ArenaRequestRepository::class,
         BattleRepository::class,
         TournamentRepository::class,
@@ -187,6 +197,7 @@ return static function (array $config): Container {
         $c->get(HealthRecovery::class),
         $c->get(Clock::class),
         $c->get(TournamentRepository::class),
+        $c->get(EquipmentService::class),
     ));
     $c->set(TraderService::class, static fn (Container $c) => new TraderService(
         $c->get(Database::class),
@@ -222,6 +233,7 @@ return static function (array $config): Container {
         $c->get(Clock::class),
         $c->get(TournamentRepository::class),
         $c->get(BattleAftermath::class),
+        $c->get(EquipmentRepository::class),
         $balance['arena']['team_sizes'],
     ));
     $c->set(TournamentValidator::class, static fn () => new TournamentValidator($balance['tournaments']['roster_size']));
@@ -244,6 +256,7 @@ return static function (array $config): Container {
         Strategy::from($balance['tournaments']['automatic_strategy']),
         $c->get(BattleAftermath::class),
         $c->get(InjuryRepository::class),
+        $c->get(EquipmentRepository::class),
     ));
 
     $c->set(DoctorProcedures::class, static fn () => new DoctorProcedures(
@@ -279,7 +292,33 @@ return static function (array $config): Container {
         $c->get(Clock::class),
     ));
 
+    $c->set(ForgeRules::class, static fn () => new ForgeRules($balance['forge'], $balance['combat']));
+    $c->set(EquipmentGenerator::class, static fn (Container $c) => new EquipmentGenerator($c->get(Randomizer::class), $c->get(ForgeRules::class)));
+    $c->set(EquipmentValidator::class, static fn () => new EquipmentValidator());
+    $c->set(EquipmentService::class, static fn (Container $c) => new EquipmentService(
+        $c->get(Database::class),
+        $c->get(SchoolRepository::class),
+        $c->get(BuildingRepository::class),
+        $c->get(GladiatorRepository::class),
+        $c->get(EquipmentRepository::class),
+    ));
+    $c->set(ForgeService::class, static fn (Container $c) => new ForgeService(
+        $c->get(Database::class),
+        $c->get(SchoolRepository::class),
+        $c->get(BuildingRepository::class),
+        $c->get(GladiatorRepository::class),
+        $c->get(EquipmentRepository::class),
+        $c->get(LedgerRepository::class),
+        $c->get(EquipmentGenerator::class),
+        $c->get(ForgeRules::class),
+        // Same fixed 3-hour UTC slots as the slave trader (owner), from the forge's own setting.
+        new TraderSchedule($balance['forge']['batch_hours']),
+        $c->get(Clock::class),
+    ));
+
     // Presenters
+    $c->set(EquipmentPresenter::class, static fn (Container $c) => new EquipmentPresenter($c->get(ForgeRules::class)));
+    $c->set(ForgePresenter::class, static fn (Container $c) => new ForgePresenter($c->get(EquipmentPresenter::class)));
     $c->set(MassagePresenter::class, static fn (Container $c) => new MassagePresenter($c->get(InjuryPresenter::class)));
     $c->set(DoctorPresenter::class, static fn (Container $c) => new DoctorPresenter($c->get(InjuryPresenter::class)));
     $c->set(InjuryPresenter::class, static fn (Container $c) => new InjuryPresenter($c->get(InjuryCatalog::class)));
@@ -348,6 +387,13 @@ return static function (array $config): Container {
         $c->get(MassageService::class),
         $c->get(MassageValidator::class),
         $c->get(MassagePresenter::class),
+    ));
+
+    $c->set(ForgeController::class, static fn (Container $c) => new ForgeController(
+        $c->get(ForgeService::class),
+        $c->get(EquipmentService::class),
+        $c->get(EquipmentValidator::class),
+        $c->get(ForgePresenter::class),
     ));
 
     return $c;

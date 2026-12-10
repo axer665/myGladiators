@@ -15,6 +15,7 @@ final class LedgerRepository
     public const string GLADIATOR_PURCHASE = 'gladiator_purchase';
     public const string ARENA_REWARD = 'arena_reward';
     public const string TOURNAMENT_REWARD = 'tournament_reward';
+    public const string EQUIPMENT_PURCHASE = 'equipment_purchase';
 
     public function __construct(private readonly Database $db)
     {

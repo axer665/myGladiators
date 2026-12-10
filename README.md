@@ -26,6 +26,7 @@ and a vanilla JavaScript frontend with a small custom virtual DOM and state stor
 | 14 | Critical hits, injuries, doctor (one procedure per level, 1-hour regeneration), doctor page, injuries in replay (`docs/08-injuries-and-doctor.md`) | Done (injury numbers provisional) |
 | 14b | Massage room: therapist energy with server-side regeneration, instant healing with a slider (`docs/09-massage-room.md`) | Done (regeneration rates provisional) |
 | 15 | Tournaments: 8-player single elimination every 4 h, registration with 4 locked gladiators, server scheduler, bracket UI (`docs/07-tournaments.md`) | Done (reward amounts not approved) |
+| 16 | Forge: offers every 3 hours, storage, buying, equipping/replacing/removing class sets, bonuses in combat (`docs/10-forge-and-equipment.md`) | Done (offer counts, quality odds, prices provisional) |
 
 All balance numbers are provisional and live in `backend/config/balance.php`.
 Local test accounts used for browser checks are listed in `backend/database/seeds/dev-accounts.md`.

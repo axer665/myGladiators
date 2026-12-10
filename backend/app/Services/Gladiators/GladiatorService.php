@@ -15,6 +15,7 @@ use App\Repositories\ArenaRequestRepository;
 use App\Repositories\GladiatorRepository;
 use App\Repositories\SchoolRepository;
 use App\Repositories\TournamentRepository;
+use App\Services\Forge\EquipmentService;
 
 /**
  * The player's roster. Every lookup is scoped to the current user's school:
@@ -30,6 +31,7 @@ final class GladiatorService
         private readonly HealthRecovery $recovery,
         private readonly Clock $clock,
         private readonly TournamentRepository $tournaments,
+        private readonly EquipmentService $equipment,
     ) {
     }
 
@@ -58,7 +60,7 @@ final class GladiatorService
      * D-28: the gladiator leaves permanently and no coins are refunded.
      * Refused while the gladiator stands in an open arena request.
      *
-     * Still to add with the forge phase: equipment returns to the school inventory.
+     * Its forge set returns to the forge storage first, which needs a free slot (D-66); otherwise refused.
      */
     public function release(int $userId, int $gladiatorId): void
     {
@@ -79,6 +81,7 @@ final class GladiatorService
                 );
             }
 
+            $this->equipment->returnOnRelease($school->id, $gladiator);
             $this->gladiators->markReleased($gladiator->id, $this->clock->now());
         });
     }

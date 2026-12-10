@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Combat;
 
+use App\Domain\Forge\EquipmentAttribute;
 use App\Domain\Gladiators\GladiatorClass;
 use App\Domain\Gladiators\Traits;
 use InvalidArgumentException;
@@ -22,6 +23,8 @@ final readonly class FighterSetup
         public int $health,
         public int $maxHealth,
         public Strategy $strategy,
+        // The worn forge set, frozen when the fight is set up (D-69): {setId, quality, bonuses: attribute => percent}.
+        public ?array $equipment = null,
     ) {
         if ($health < 1 || $health > $maxHealth) {
             throw new InvalidArgumentException('A fighter needs health between 1 and its maximum.');
@@ -45,7 +48,7 @@ final readonly class FighterSetup
             'health' => $this->health,
             'maxHealth' => $this->maxHealth,
             'strategy' => $this->strategy->value,
-        ];
+        ] + ($this->equipment === null ? [] : ['equipment' => $this->equipment]);
     }
 
     /**
@@ -62,6 +65,15 @@ final readonly class FighterSetup
             (int) $data['health'],
             (int) $data['maxHealth'],
             Strategy::from((string) $data['strategy']),
+            isset($data['equipment']) ? $data['equipment'] : null,
         );
+    }
+
+    /**
+     * The worn set's bonus for an attribute in percent; 0 without a set or when the set has no such bonus.
+     */
+    public function bonus(EquipmentAttribute $attribute): int
+    {
+        return (int) ($this->equipment['bonuses'][$attribute->value] ?? 0);
     }
 }

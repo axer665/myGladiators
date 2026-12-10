@@ -1023,3 +1023,52 @@ a:hover {
   width: 100%;
   accent-color: var(--color-primary);
 }
+
+/* Forge and equipment */
+
+.equipment-set__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.equipment-set__components {
+  margin: 0;
+  font-size: 0.9em;
+}
+
+.equipment-set__bonuses {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.9em;
+}
+
+.equipment-set__reason {
+  margin: 0;
+  font-size: 0.85em;
+}
+
+.quality-badge {
+  padding: 1px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: 0.8em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.quality-badge--good {
+  border-color: #2f6f9f;
+  color: #2f6f9f;
+}
+
+.quality-badge--excellent {
+  border-color: #9a6b00;
+  background: #fff4d6;
+  color: #7a5200;
+}
+
+.forge__slots {
+  font-weight: 700;
+}

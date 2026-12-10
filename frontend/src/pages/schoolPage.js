@@ -7,6 +7,7 @@ const BUILDING_LINKS = {
   barracks: { href: '/school/gladiators', label: 'View gladiators' },
   slave_trader: { href: '/school/trader', label: 'Visit the trader' },
   massage_room: { href: '/school/massage-room', label: 'Visit the massage room' },
+  forge: { href: '/school/forge', label: 'Visit the forge' },
   healer: { href: '/school/doctor', label: 'Visit the doctor' },
 };
 

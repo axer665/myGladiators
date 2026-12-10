@@ -43,6 +43,11 @@ final class SchoolRepository
         return $row === null ? null : School::fromRow($row);
     }
 
+    public function balance(int $schoolId): int
+    {
+        return (int) $this->db->fetchValue('SELECT balance FROM schools WHERE id = ?', [$schoolId]);
+    }
+
     public function updateBalance(int $schoolId, int $balance): void
     {
         $this->db->execute('UPDATE schools SET balance = ? WHERE id = ?', [$balance, $schoolId]);

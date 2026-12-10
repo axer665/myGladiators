@@ -39,6 +39,8 @@ import { DoctorPage } from '../pages/doctorPage.js';
 import { createDoctorFormStore, createDoctorStore, loadDoctor } from '../features/doctor/doctorStore.js';
 import { MassagePage } from '../pages/massagePage.js';
 import { createMassageFormStore, createMassageStore, loadMassage } from '../features/massage/massageStore.js';
+import { ForgePage } from '../pages/forgePage.js';
+import { createEquipmentStore, createForgeStore, loadEquipment, loadForge } from '../features/forge/forgeStore.js';
 import { NotFoundPage } from '../pages/notFoundPage.js';
 
 const container = document.getElementById('app');
@@ -65,6 +67,10 @@ const doctorAction = createArenaActionStore();
 const massage = createMassageStore();
 const massageForm = createMassageFormStore();
 const massageAction = createArenaActionStore();
+const forge = createForgeStore();
+const forgeAction = createArenaActionStore();
+const equipment = createEquipmentStore();
+const equipmentAction = createArenaActionStore();
 const serverClock = createStore({ now: null }, { ticked: (_state, now) => ({ now }) });
 const replay = createStore(
   { tick: 0, playing: false, speed: 1, error: null },
@@ -95,6 +101,8 @@ const reload = {
   tournaments: () => loadTournaments(tournaments, http, { force: true }),
   doctor: () => loadDoctor(doctor, http, { force: true }),
   massage: () => loadMassage(massage, http, { force: true }),
+  forge: () => loadForge(forge, http, { force: true }),
+  equipment: (gladiatorId) => loadEquipment(equipment, http, gladiatorId, { force: true }),
 };
 
 async function onBuy(offerId) {
@@ -217,6 +225,34 @@ async function onTreat(injuryId) {
   }
 }
 
+// Forge purchases and equipment changes answer with the refreshed screen (D-66).
+async function onBuyEquipment(setId) {
+  const { ok, result } = await runArenaAction(forgeAction, `buy-${setId}`, () => http.post(`/api/forge/offers/${setId}/purchase`, {}));
+  if (ok) {
+    forge.actions.loaded(result);
+    reload.school();
+  } else {
+    reload.forge();
+  }
+}
+
+async function changeEquipment(name, gladiatorId, perform) {
+  const { ok, result } = await runArenaAction(equipmentAction, name, perform);
+  if (ok) {
+    equipment.actions.loaded(result);
+  } else {
+    reload.equipment(gladiatorId);
+  }
+}
+
+function onEquip(gladiatorId, setId) {
+  return changeEquipment(`equip-${setId}`, gladiatorId, () => http.post(`/api/gladiators/${gladiatorId}/equipment`, { setId }));
+}
+
+function onUnequip(gladiatorId) {
+  return changeEquipment('unequip', gladiatorId, () => http.post(`/api/gladiators/${gladiatorId}/equipment/remove`, {}));
+}
+
 // The massage room answers a treatment with the refreshed screen (D-65).
 async function onMassage(treatment) {
   const { ok, result } = await runArenaAction(massageAction, 'heal', () => http.post('/api/massage-room/treatments', treatment));
@@ -243,6 +279,10 @@ function currentPage() {
         releaseState: release.getState(),
         onRetry: reload.roster,
         onRelease,
+        equipmentState: equipment.getState(),
+        equipmentAction: equipmentAction.getState(),
+        onEquip: (setId) => onEquip(Number(params.id), setId),
+        onUnequip: () => onUnequip(Number(params.id)),
       });
     case 'trader':
       return TraderPage({
@@ -273,6 +313,14 @@ function currentPage() {
         onChooseGladiator: doctorForm.actions.gladiatorChosen,
         onChooseInjury: doctorForm.actions.injuryChosen,
         onTreat,
+      });
+    case 'forge':
+      return ForgePage({
+        forgeState: forge.getState(),
+        actionState: forgeAction.getState(),
+        currency: school.getState().data?.currency ?? 'denarii',
+        onRetry: reload.forge,
+        onBuy: onBuyEquipment,
       });
     case 'massage':
       return MassagePage({
@@ -408,6 +456,7 @@ for (const store of [
   session, school, roster, release, trader, purchase, route,
   arena, arenaRequest, battle, arenaAction, arenaForm, replay, tournaments, tournamentForm, serverClock, doctor, doctorForm, doctorAction,
   massage, massageForm, massageAction,
+  forge, forgeAction, equipment, equipmentAction,
 ]) {
   store.subscribe(scheduleRender);
 }
@@ -539,6 +588,8 @@ const router = createRouter({
     scheduleProcedureRefresh();
     doctorAction.actions.cleared();
     massageAction.actions.cleared();
+    forgeAction.actions.cleared();
+    equipmentAction.actions.cleared();
 
     switch (match.name) {
       case 'school':
@@ -550,6 +601,7 @@ const router = createRouter({
         break;
       case 'gladiator':
         reload.roster();
+        reload.equipment(match.params.id);
         break;
       case 'trader':
         reload.school();
@@ -560,6 +612,10 @@ const router = createRouter({
         break;
       case 'tournaments':
         reload.tournaments();
+        break;
+      case 'forge':
+        reload.school();
+        reload.forge();
         break;
       case 'massage':
         reload.massage();

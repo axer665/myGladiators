@@ -103,6 +103,48 @@ return [
         'energy_per_hour_by_level' => [1 => 20, 2 => 24, 3 => 28, 4 => 32, 5 => 36, 6 => 40, 7 => 45, 8 => 50, 9 => 55, 10 => 60],
     ],
 
+    // D-66 … D-69: the forge. Batches every 3 hours like the slave trader (owner); storage capacity is the owner's
+    // formula 4 + 2 per level (domain code, ForgeStorage).
+    'forge' => [
+        'batch_hours' => 3,
+        // Offers per batch by level. 2 at level 1 is the owner's; 2–10 are PLACEHOLDERS — NOT APPROVED (each level
+        // must offer more than the one below).
+        'offers_by_level' => [1 => 2, 2 => 3, 3 => 4, 4 => 5, 5 => 6, 6 => 7, 7 => 8, 8 => 9, 9 => 10, 10 => 11],
+        // Quality odds (weights) by level: PLACEHOLDERS — NOT APPROVED. Higher levels make better quality more
+        // likely without removing common sets (docs/02 §2.4).
+        'quality_weights_by_level' => [
+            1 => ['common' => 80, 'good' => 18, 'excellent' => 2],
+            2 => ['common' => 76, 'good' => 20, 'excellent' => 4],
+            3 => ['common' => 72, 'good' => 22, 'excellent' => 6],
+            4 => ['common' => 68, 'good' => 24, 'excellent' => 8],
+            5 => ['common' => 64, 'good' => 26, 'excellent' => 10],
+            6 => ['common' => 60, 'good' => 28, 'excellent' => 12],
+            7 => ['common' => 56, 'good' => 30, 'excellent' => 14],
+            8 => ['common' => 52, 'good' => 32, 'excellent' => 16],
+            9 => ['common' => 48, 'good' => 34, 'excellent' => 18],
+            10 => ['common' => 44, 'good' => 36, 'excellent' => 20],
+        ],
+        // Random bonus range in percent per quality (owner's proposal, inclusive).
+        'bonus_ranges' => ['common' => [2, 10], 'good' => [5, 15], 'excellent' => [9, 20]],
+        // Price per quality in denarii: PLACEHOLDERS — NOT APPROVED.
+        'prices' => ['common' => 150, 'good' => 300, 'excellent' => 500],
+        // Attributes a set may roll (D-67). Each applies only where the class kit has that piece (EquipmentAttributes).
+        // Critical hit chance is not listed: the combat system has no critical roll to modify (D-61).
+        'attributes' => ['strike_damage', 'block_chance', 'body_protection', 'head_protection', 'leg_protection', 'injury_resistance'],
+        // Classes the forge makes sets for: the classes the slave trader sells (D-26).
+        'classes' => ['murmillo', 'secutor', 'dimachaerus', 'thraex', 'hoplomachus', 'retiarius'],
+        // Set contents (content, not balance), following the class definitions in docs/03 §7 and the standard kits.
+        'components' => [
+            'murmillo' => ['Gladius', 'Tower shield', 'Helmet', 'Greave'],
+            'secutor' => ['Sword', 'Rounded shield', 'Smooth helmet', 'Arm guard', 'Greave'],
+            'dimachaerus' => ['Two short swords', 'Helmet', 'Light armour', 'Greaves'],
+            'thraex' => ['Sica', 'Small square shield', 'Helmet', 'Arm guard', 'High greaves'],
+            'hoplomachus' => ['Two throwing spears', 'Dagger', 'Helmet', 'Arm guard', 'Greaves'],
+            'retiarius' => ['Trident', 'Net', 'Dagger', 'Shoulder guard'],
+            'provocator' => ['Sword', 'Medium rectangular shield', 'Helmet', 'Chest plate', 'Arm guard', 'Greave'],
+        ],
+    ],
+
     'combat' => [
         'time_limit_ticks' => 1800,
         'arena' => [
@@ -247,7 +289,7 @@ return [
                 'leg_wound' => ['name' => 'Leg wound', 'description' => 'A deep cut to the leg.', 'penalty' => 15],
             ],
             // Protection per body part and class, in percent: how much the standard kit lowers the injury chance
-            // there (helmet, arm guard, greaves, chest plate). Replaced by equipment when the forge exists.
+            // there (helmet, arm guard, greaves, chest plate). Forge sets raise it (head and leg protection bonuses, D-68).
             'protection' => [
                 'murmillo' => ['head' => 60, 'torso' => 0, 'arm' => 40, 'leg' => 30],
                 'secutor' => ['head' => 70, 'torso' => 0, 'arm' => 40, 'leg' => 30],

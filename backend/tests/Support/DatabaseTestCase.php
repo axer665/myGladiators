@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 abstract class DatabaseTestCase extends TestCase
 {
     /** Tables emptied before each test. Add new tables here as migrations are added. */
-    private const array TABLES = ['gladiator_injuries', 'tournament_rewards', 'tournament_selections', 'tournament_matches', 'tournament_roster', 'tournament_registrations', 'tournaments', 'tournament_cycles', 'battle_participants', 'battles', 'arena_entries', 'arena_requests', 'trader_offers', 'gladiators', 'school_ledger', 'school_buildings', 'schools', 'users'];
+    private const array TABLES = ['equipment_sets', 'gladiator_injuries', 'tournament_rewards', 'tournament_selections', 'tournament_matches', 'tournament_roster', 'tournament_registrations', 'tournaments', 'tournament_cycles', 'battle_participants', 'battles', 'arena_entries', 'arena_requests', 'trader_offers', 'gladiators', 'school_ledger', 'school_buildings', 'schools', 'users'];
 
     protected Database $db;
 

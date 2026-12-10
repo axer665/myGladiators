@@ -21,6 +21,7 @@ use App\Services\Gladiators\BattleAftermath;
 use App\Models\School;
 use App\Repositories\ArenaRequestRepository;
 use App\Repositories\BattleRepository;
+use App\Repositories\EquipmentRepository;
 use App\Repositories\GladiatorRepository;
 use App\Repositories\LedgerRepository;
 use App\Repositories\SchoolRepository;
@@ -51,6 +52,7 @@ final class ArenaService
         private readonly Clock $clock,
         private readonly TournamentRepository $tournaments,
         private readonly BattleAftermath $aftermath,
+        private readonly EquipmentRepository $equipment,
         /** @var array<string, int> gladiators per school, by format (D-53) */
         private readonly array $teamSizes = ['1x1' => 1],
     ) {
@@ -274,6 +276,8 @@ final class ArenaService
                 $setup = new FighterSetup(
                     $side, $gladiator->id, $gladiator->name, $gladiator->class, $gladiator->traits,
                     $gladiator->currentHealth, $gladiator->maxHealth(), $entry->strategy,
+                    // The set worn now (read under the gladiator lock) is frozen into the battle inputs (D-69).
+                    $this->equipment->equippedBy($gladiator->id)?->combatData(),
                 );
                 $setups[] = $setup;
                 $members[] = ['side' => $side, 'slot' => $entry->slot, 'gladiator' => $gladiator, 'setup' => $setup];

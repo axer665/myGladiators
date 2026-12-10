@@ -33,6 +33,7 @@ export function SchoolTabs(active) {
     { name: 'school', href: '/school', label: 'Overview' },
     { name: 'gladiators', href: '/school/gladiators', label: 'Gladiators' },
     { name: 'trader', href: '/school/trader', label: 'Slave trader' },
+    { name: 'forge', href: '/school/forge', label: 'Forge' },
     { name: 'massage', href: '/school/massage-room', label: 'Massage room' },
     { name: 'doctor', href: '/school/doctor', label: 'Doctor' },
   ];

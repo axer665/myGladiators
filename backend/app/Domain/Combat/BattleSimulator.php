@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Combat;
 
+use App\Domain\Forge\EquipmentAttribute;
 use InvalidArgumentException;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
@@ -1104,6 +1105,8 @@ final class BattleSimulator
                 $a->setup->traits->strength,
                 $this->multiplier($attack),
                 (int) $d->kit['armour'],
+                $a->setup->bonus(EquipmentAttribute::StrikeDamage),
+                $d->setup->bonus(EquipmentAttribute::BodyProtection),
             ),
         };
         $d->health = max(0, $d->health - $damage);
@@ -1141,7 +1144,12 @@ final class BattleSimulator
             return;
         }
         $part = $this->rules->bodyPartFor($this->injuryRng->getInt(1, $this->rules->bodyPartWeightTotal()));
-        $chance = $this->rules->injuryChance($damage, $d->setup->class, $part);
+        $protectionBonus = match ($part) {
+            'head' => $d->setup->bonus(EquipmentAttribute::HeadProtection),
+            'leg' => $d->setup->bonus(EquipmentAttribute::LegProtection),
+            default => 0,
+        };
+        $chance = $this->rules->injuryChance($damage, $d->setup->class, $part, $protectionBonus, $d->setup->bonus(EquipmentAttribute::InjuryResistance));
         if ($this->injuryRng->getInt(1, 1000) > $chance) {
             return;
         }
@@ -1191,7 +1199,9 @@ final class BattleSimulator
         }
         $shield = $d->kit['shield'];
         if ($shield !== null) {
-            $block = $this->rules->blockChance((int) $shield, $d->setup->traits->strength, $a->setup->traits->strength);
+            $block = $this->rules->blockChance(
+                (int) $shield, $d->setup->traits->strength, $a->setup->traits->strength, $d->setup->bonus(EquipmentAttribute::BlockChance),
+            );
             return ['shield', $block, $def['block_energy']];
         }
         if ($attack === 'spear') {
@@ -1374,7 +1384,7 @@ final class BattleSimulator
                 'shield' => $f->kit['shield'] !== null,
                 'spears' => $f->spears,
                 'net' => $f->hasNet,
-            ];
+            ] + ($f->setup->equipment === null ? [] : ['equipment' => ['quality' => $f->setup->equipment['quality'], 'bonuses' => $f->setup->equipment['bonuses']]]);
         }
         return [
             'schemaVersion' => self::SCHEMA_VERSION,

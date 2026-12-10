@@ -22,6 +22,7 @@ use App\Models\Gladiator;
 use App\Models\School;
 use App\Repositories\ArenaRequestRepository;
 use App\Repositories\BattleRepository;
+use App\Repositories\EquipmentRepository;
 use App\Repositories\GladiatorRepository;
 use App\Repositories\LedgerRepository;
 use App\Repositories\SchoolRepository;
@@ -66,6 +67,7 @@ final class TournamentService
         private readonly Strategy $automaticStrategy,
         private readonly BattleAftermath $aftermath,
         private readonly InjuryRepository $injuries,
+        private readonly EquipmentRepository $equipment,
     ) {
     }
 
@@ -384,7 +386,11 @@ final class TournamentService
     {
         $setups = [];
         foreach ($fighters as $side => ['gladiator' => $g, 'strategy' => $strategy]) {
-            $setups[] = new FighterSetup($side, $g->id, $g->name, $g->class, $g->traits, $g->currentHealth, $g->maxHealth(), $strategy);
+            // The set worn at fight time is frozen into the battle inputs (D-69).
+            $setups[] = new FighterSetup(
+                $side, $g->id, $g->name, $g->class, $g->traits, $g->currentHealth, $g->maxHealth(), $strategy,
+                $this->equipment->equippedBy($g->id)?->combatData(),
+            );
         }
         $seed = $this->randomizer->getInt(0, PHP_INT_MAX);
         $result = $this->simulator->run($setups, $seed);

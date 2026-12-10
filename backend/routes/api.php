@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Controllers\Api\ArenaController;
 use App\Controllers\Api\DoctorController;
 use App\Controllers\Api\MassageController;
+use App\Controllers\Api\ForgeController;
 use App\Controllers\Api\GladiatorController;
 use App\Controllers\Api\SchoolController;
 use App\Controllers\Api\SessionController;
@@ -51,6 +52,13 @@ return static function (Router $router): void {
             // D-65: the massage room restores current health with the therapist's energy.
             $router->get('/massage-room', [MassageController::class, 'show']);
             $router->post('/massage-room/treatments', [MassageController::class, 'treat']);
+
+            // D-66: the forge, its storage and each gladiator's equipment.
+            $router->get('/forge', [ForgeController::class, 'show']);
+            $router->post('/forge/offers/{id:\d+}/purchase', [ForgeController::class, 'purchase']);
+            $router->get('/gladiators/{id:\d+}/equipment', [ForgeController::class, 'gladiatorEquipment']);
+            $router->post('/gladiators/{id:\d+}/equipment', [ForgeController::class, 'equip']);
+            $router->post('/gladiators/{id:\d+}/equipment/remove', [ForgeController::class, 'unequip']);
         });
     });
 };

@@ -170,6 +170,13 @@ Attackers facing a Murmillo in stance prefer kicks (80%).
 5. Before the battle the creator may cancel; the joiner may leave (the request reopens). No expiry.
 6. A gladiator can be in only one open request (enforced by a unique index) and cannot be released while committed.
 
+## 7a. Forge equipment (D-66 – D-69)
+
+A gladiator may wear one forge set made for its class. Its bonuses raise the standard kit values above by a
+percentage (strike damage, block chance, body protection, head/leg protection) or lower the injury chance
+(injury resistance). Without a set every formula is exactly the standard kit's. The set worn at set-up is frozen into
+the fighter setup and the log header (`fighters[].equipment`). Details in `10-forge-and-equipment.md`.
+
 ## 8. Event log, schema version 1
 
 `{ "schemaVersion": 1, "tickMs": 100, "timeLimitTicks", "arena": { width, depth, laneTolerance }, "fighters": [...], "events": [...] }`.
