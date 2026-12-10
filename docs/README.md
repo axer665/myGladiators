@@ -12,6 +12,7 @@ These documents are intended for Claude Code and serve as the project's initial 
 - `06-combat-design.md` — implemented combat and arena design: time model, rules, numbers, event-log schema v1.
 - `07-tournaments.md` — tournaments: cycle timetable, registration and locks, groups, bracket, match rules, scheduler, API.
 - `08-injuries-and-doctor.md` — critical hits, injury rolls and penalties, the doctor's procedures, treatment, API.
+- `09-massage-room.md` — therapist energy and regeneration, healing efficiency and cost, treatment API.
 - `decisions.md` — decisions taken during implementation.
 
 ## Development Rules

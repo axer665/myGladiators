@@ -998,3 +998,28 @@ a:hover {
   align-items: baseline;
   gap: 10px;
 }
+
+/* Massage room */
+
+.massage__energy {
+  font-weight: 700;
+}
+
+.massage__progress {
+  height: 6px;
+  margin: 4px 0 10px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-surface-alt);
+}
+
+.massage__progress span {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+}
+
+.massage__slider {
+  width: 100%;
+  accent-color: var(--color-primary);
+}

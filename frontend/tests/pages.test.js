@@ -117,7 +117,7 @@ test('school overview links only to open buildings', () => {
 
   assert.equal(byText(page, 'a', 'View gladiators').length, 1);
   assert.equal(byText(page, 'a', 'Visit the trader').length, 1);
-  assert.equal(byText(page, 'span', 'Not yet available').length, 1, 'massage room');
+  assert.equal(byText(page, 'a', 'Visit the massage room').length, 1);
   assert.equal(byText(page, 'dd', '1 of 4 places').length, 1);
 });
 

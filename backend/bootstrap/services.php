@@ -66,6 +66,11 @@ use App\Presenters\DoctorPresenter;
 use App\Presenters\InjuryPresenter;
 use App\Services\School\DoctorService;
 use App\Validators\DoctorValidator;
+use App\Controllers\Api\MassageController;
+use App\Domain\School\MassageRoom;
+use App\Presenters\MassagePresenter;
+use App\Services\School\MassageService;
+use App\Validators\MassageValidator;
 use App\Controllers\Api\TournamentController;
 use App\Services\Auth\AuthService;
 use App\Services\Auth\RegistrationService;
@@ -257,7 +262,25 @@ return static function (array $config): Container {
         $c->get(Clock::class),
     ));
 
+    $c->set(MassageRoom::class, static fn () => new MassageRoom(
+        $balance['massage_room']['max_energy_by_level'],
+        $balance['massage_room']['health_per_energy_by_level'],
+        $balance['massage_room']['energy_per_hour_by_level'],
+    ));
+    $c->set(MassageValidator::class, static fn () => new MassageValidator());
+    $c->set(MassageService::class, static fn (Container $c) => new MassageService(
+        $c->get(Database::class),
+        $c->get(SchoolRepository::class),
+        $c->get(BuildingRepository::class),
+        $c->get(GladiatorRepository::class),
+        $c->get(InjuryRepository::class),
+        $c->get(MassageRoom::class),
+        $c->get(HealthRecovery::class),
+        $c->get(Clock::class),
+    ));
+
     // Presenters
+    $c->set(MassagePresenter::class, static fn (Container $c) => new MassagePresenter($c->get(InjuryPresenter::class)));
     $c->set(DoctorPresenter::class, static fn (Container $c) => new DoctorPresenter($c->get(InjuryPresenter::class)));
     $c->set(InjuryPresenter::class, static fn (Container $c) => new InjuryPresenter($c->get(InjuryCatalog::class)));
     $c->set(GladiatorPresenter::class, static fn (Container $c) => new GladiatorPresenter($c->get(TraitScale::class)));
@@ -319,6 +342,12 @@ return static function (array $config): Container {
         $c->get(DoctorService::class),
         $c->get(DoctorValidator::class),
         $c->get(DoctorPresenter::class),
+    ));
+
+    $c->set(MassageController::class, static fn (Container $c) => new MassageController(
+        $c->get(MassageService::class),
+        $c->get(MassageValidator::class),
+        $c->get(MassagePresenter::class),
     ));
 
     return $c;

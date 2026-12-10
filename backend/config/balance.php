@@ -59,7 +59,7 @@ return [
         'team_sizes' => ['1x1' => 1, '2x2' => 2],
         // D-41: rewards in denarii, recorded in the ledger.
         'rewards' => ['win' => 150, 'draw' => 50, 'loss' => 0],
-        // D-39: natural recovery of current health over real time (the massage room will be faster).
+        // D-39: natural recovery of current health over real time (the massage room heals on demand, D-65).
         'recovery_per_hour' => 10,
     ],
 
@@ -89,6 +89,18 @@ return [
     'doctor' => [
         'procedures_by_level' => [1 => 1, 2 => 2, 3 => 3, 4 => 4, 5 => 5, 6 => 6, 7 => 7, 8 => 8, 9 => 9, 10 => 10],
         'regeneration_minutes' => 60,
+    ],
+
+    // D-65: the massage room. The therapist spends energy to restore current health instantly; energy regenerates
+    // over real time, computed on the server from elapsed time.
+    'massage_room' => [
+        // Maximum therapist energy per level (owner: 100 to start; no growth specified).
+        'max_energy_by_level' => [1 => 100, 2 => 100, 3 => 100, 4 => 100, 5 => 100, 6 => 100, 7 => 100, 8 => 100, 9 => 100, 10 => 100],
+        // Owner's table: health restored per 1 energy. Cost = ceil(health / efficiency).
+        'health_per_energy_by_level' => [1 => 1, 2 => 1, 3 => 2, 4 => 2, 5 => 3, 6 => 3, 7 => 4, 8 => 4, 9 => 4, 10 => 5],
+        // BALANCE PARAMETER — NOT APPROVED: energy regenerated per hour, per level. Placeholder values only; the
+        // owner has not defined these rates yet. Each level must regenerate faster than the one below.
+        'energy_per_hour_by_level' => [1 => 20, 2 => 24, 3 => 28, 4 => 32, 5 => 36, 6 => 40, 7 => 45, 8 => 50, 9 => 55, 10 => 60],
     ],
 
     'combat' => [

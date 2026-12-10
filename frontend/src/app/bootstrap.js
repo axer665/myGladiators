@@ -37,6 +37,8 @@ import { BattlePage } from '../pages/battlePage.js';
 import { TournamentPage } from '../pages/tournamentPage.js';
 import { DoctorPage } from '../pages/doctorPage.js';
 import { createDoctorFormStore, createDoctorStore, loadDoctor } from '../features/doctor/doctorStore.js';
+import { MassagePage } from '../pages/massagePage.js';
+import { createMassageFormStore, createMassageStore, loadMassage } from '../features/massage/massageStore.js';
 import { NotFoundPage } from '../pages/notFoundPage.js';
 
 const container = document.getElementById('app');
@@ -60,6 +62,9 @@ const tournamentForm = createTournamentFormStore();
 const doctor = createDoctorStore();
 const doctorForm = createDoctorFormStore();
 const doctorAction = createArenaActionStore();
+const massage = createMassageStore();
+const massageForm = createMassageFormStore();
+const massageAction = createArenaActionStore();
 const serverClock = createStore({ now: null }, { ticked: (_state, now) => ({ now }) });
 const replay = createStore(
   { tick: 0, playing: false, speed: 1, error: null },
@@ -89,6 +94,7 @@ const reload = {
   battle: () => loadBattle(battle, http, route.getState().params.id, { force: true }),
   tournaments: () => loadTournaments(tournaments, http, { force: true }),
   doctor: () => loadDoctor(doctor, http, { force: true }),
+  massage: () => loadMassage(massage, http, { force: true }),
 };
 
 async function onBuy(offerId) {
@@ -211,6 +217,18 @@ async function onTreat(injuryId) {
   }
 }
 
+// The massage room answers a treatment with the refreshed screen (D-65).
+async function onMassage(treatment) {
+  const { ok, result } = await runArenaAction(massageAction, 'heal', () => http.post('/api/massage-room/treatments', treatment));
+  if (ok) {
+    massageForm.actions.amountChosen(null);
+    massage.actions.loaded(result);
+    reload.roster();
+  } else {
+    reload.massage();
+  }
+}
+
 function currentPage() {
   const { name, params } = route.getState();
   switch (name) {
@@ -255,6 +273,17 @@ function currentPage() {
         onChooseGladiator: doctorForm.actions.gladiatorChosen,
         onChooseInjury: doctorForm.actions.injuryChosen,
         onTreat,
+      });
+    case 'massage':
+      return MassagePage({
+        massageState: massage.getState(),
+        formState: massageForm.getState(),
+        actionState: massageAction.getState(),
+        serverNow: serverClock.getState().now,
+        onRetry: reload.massage,
+        onChooseGladiator: massageForm.actions.gladiatorChosen,
+        onChooseAmount: massageForm.actions.amountChosen,
+        onHeal: onMassage,
       });
     case 'tournaments':
       return TournamentPage({
@@ -378,6 +407,7 @@ function scheduleRender() {
 for (const store of [
   session, school, roster, release, trader, purchase, route,
   arena, arenaRequest, battle, arenaAction, arenaForm, replay, tournaments, tournamentForm, serverClock, doctor, doctorForm, doctorAction,
+  massage, massageForm, massageAction,
 ]) {
   store.subscribe(scheduleRender);
 }
@@ -395,9 +425,9 @@ function scheduleBatchRefresh() {
 }
 trader.select((state) => state.data, scheduleBatchRefresh);
 
-// The server clock ticks every second while the tournament or doctor page is open. Its offset to the device clock is
+// The server clock ticks every second while the tournament, doctor or massage page is open. Its offset to the device clock is
 // measured once, from the first such screen; after that the pages count on their own, without asking the server again.
-const CLOCK_PAGES = new Set(['tournaments', 'doctor']);
+const CLOCK_PAGES = new Set(['tournaments', 'doctor', 'massage']);
 function measureClock(data) {
   if (data?.serverTime && clockOffset === null) {
     clockOffset = serverClockOffset(data.serverTime);
@@ -449,6 +479,9 @@ function scheduleProcedureRefresh() {
   const delay = Math.max(1000, Date.parse(nextAt) - (serverNow() ?? Date.now()) + 1000);
   procedureRefreshTimer = setTimeout(() => reload.doctor(), Math.min(delay, 2 ** 31 - 1));
 }
+// The massage screen counts therapist energy on from its server time; no reload is needed for regeneration.
+massage.select((state) => state.data, measureClock);
+
 doctor.select((state) => state.data, (data) => {
   measureClock(data);
   scheduleProcedureRefresh();
@@ -505,6 +538,7 @@ const router = createRouter({
     scheduleStageRefresh();
     scheduleProcedureRefresh();
     doctorAction.actions.cleared();
+    massageAction.actions.cleared();
 
     switch (match.name) {
       case 'school':
@@ -526,6 +560,9 @@ const router = createRouter({
         break;
       case 'tournaments':
         reload.tournaments();
+        break;
+      case 'massage':
+        reload.massage();
         break;
       case 'doctor':
         reload.doctor();

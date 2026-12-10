@@ -49,4 +49,32 @@ final class BuildingRepository
 
         return (int) $level;
     }
+
+    /**
+     * The massage room level and stored therapist energy (D-65), optionally locked. Energy null = never used.
+     *
+     * @return array{level: int, energyMilli: int|null, energyAt: \DateTimeImmutable|null}
+     */
+    public function massageRoom(int $schoolId, bool $forUpdate = false): array
+    {
+        $row = $this->db->fetchOne(
+            "SELECT level, masseur_energy_milli, masseur_energy_updated_at FROM school_buildings WHERE school_id = ? AND type = 'massage_room'"
+                . ($forUpdate ? ' FOR UPDATE' : ''),
+            [$schoolId],
+        ) ?? throw new \RuntimeException("School {$schoolId} has no massage room.");
+
+        return [
+            'level' => (int) $row['level'],
+            'energyMilli' => $row['masseur_energy_milli'] === null ? null : (int) $row['masseur_energy_milli'],
+            'energyAt' => $row['masseur_energy_updated_at'] === null ? null : new \DateTimeImmutable((string) $row['masseur_energy_updated_at']),
+        ];
+    }
+
+    public function saveMasseurEnergy(int $schoolId, int $energyMilli, \DateTimeImmutable $at): void
+    {
+        $this->db->execute(
+            "UPDATE school_buildings SET masseur_energy_milli = ?, masseur_energy_updated_at = ? WHERE school_id = ? AND type = 'massage_room'",
+            [$energyMilli, $at->format('Y-m-d\TH:i:s.uP'), $schoolId],
+        );
+    }
 }
