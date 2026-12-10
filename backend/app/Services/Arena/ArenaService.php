@@ -22,6 +22,7 @@ use App\Repositories\BattleRepository;
 use App\Repositories\GladiatorRepository;
 use App\Repositories\LedgerRepository;
 use App\Repositories\SchoolRepository;
+use App\Repositories\TournamentRepository;
 use Random\Randomizer;
 
 /**
@@ -46,6 +47,7 @@ final class ArenaService
         private readonly ArenaRewards $rewards,
         private readonly Randomizer $randomizer,
         private readonly Clock $clock,
+        private readonly TournamentRepository $tournaments,
         /** @var array<string, int> gladiators per school, by format (D-53) */
         private readonly array $teamSizes = ['1x1' => 1],
     ) {
@@ -177,8 +179,13 @@ final class ArenaService
 
     private function checkEntrant(int $schoolId, ArenaRequest $request, int $gladiatorId): void
     {
-        $gladiator = $this->gladiators->findActive($schoolId, $gladiatorId)
+        // Row lock: a tournament registration of the same gladiator waits for this transaction (and vice versa).
+        $gladiator = $this->gladiators->findActiveForUpdate($schoolId, $gladiatorId)
             ?? throw new NotFoundException('Gladiator not found.');
+        if ($this->tournaments->lockingRegistration($gladiator->id) !== null) {
+            // D-56: gladiators registered for a tournament take no part in ordinary battles until it is over.
+            throw new BusinessRuleException('gladiator_in_tournament', "{$gladiator->name} is registered for a tournament.");
+        }
         if (!$request->allows($gladiator->class)) {
             throw new BusinessRuleException('class_not_allowed', "{$gladiator->class->label()}s are not allowed in this request.");
         }

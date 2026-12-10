@@ -24,6 +24,7 @@ and a vanilla JavaScript frontend with a small custom virtual DOM and state stor
 | 12 | Canvas replay of the server event log (play, pause, seek, speed, combat feed) | Done |
 | 13 | 2x2 battles: one engine for teams up to 5, targeting, body collisions, lane slots, shield cover, 2x2 arena lineups and replay | Done (3x3–5x5 engine-only, not offered) |
 | 14 | Massage room, healer, injuries | Blocked on G-11, G-12, C-9 |
+| 15 | Tournaments: 8-player single elimination every 4 h, registration with 4 locked gladiators, server scheduler, bracket UI (`docs/07-tournaments.md`) | Done (reward amounts not approved) |
 
 All balance numbers are provisional and live in `backend/config/balance.php`.
 Local test accounts used for browser checks are listed in `backend/database/seeds/dev-accounts.md`.
@@ -69,6 +70,16 @@ docker compose exec php php database/migrate.php
 
 ```powershell
 docker compose logs -f php
+```
+
+The `scheduler` service runs tournament transitions every 15 s. Its log, and one tick by hand:
+
+```powershell
+docker compose logs -f scheduler
+```
+
+```powershell
+docker compose exec php php bin/scheduler.php --once
 ```
 
 The test database is created only when the postgres volume is first initialised. If you created the

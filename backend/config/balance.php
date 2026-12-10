@@ -63,6 +63,25 @@ return [
         'recovery_per_hour' => 10,
     ],
 
+    // D-54 … D-60: tournaments (owner's requirements). Times are minutes from the cycle start (UTC).
+    'tournaments' => [
+        'cycle_hours' => 4,                 // registration opens at 00:00, 04:00, … 20:00 UTC
+        'registration_minutes' => 30,
+        'group_size' => 8,
+        'roster_size' => 4,
+        // Per round: when gladiator selection opens, and when the matches are fought.
+        'rounds' => [
+            1 => ['name' => 'Quarterfinals', 'prepare_at' => 30, 'fight_at' => 45],
+            2 => ['name' => 'Semifinals', 'prepare_at' => 55, 'fight_at' => 70],
+            3 => ['name' => 'Final', 'prepare_at' => 80, 'fight_at' => 90],
+        ],
+        // NOT APPROVED: no tournament reward amounts have been decided. null = nothing is paid. The payment
+        // mechanism (once per place, ledger kind `tournament_reward`) is in place for when amounts are set.
+        'rewards' => ['winner' => null, 'runner_up' => null],
+        // D-58: strategy used when a player misses the selection deadline.
+        'automatic_strategy' => 'balanced',
+    ],
+
     // D-32 … D-38: combat. See docs/06-combat-design.md. Energy values are in tenths (80 = 8.0 energy),
     // chances in percent, times in ticks of 100 ms, distances in arena units.
     'combat' => [

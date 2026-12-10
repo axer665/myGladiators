@@ -10,6 +10,7 @@ These documents are intended for Claude Code and serve as the project's initial 
 - `04-public-site-authentication.md` — landing page, registration, login, and access control.
 - `05-technical-analysis.md` — architecture analysis, roadmap, and open questions (approved 2026-12-08).
 - `06-combat-design.md` — implemented combat and arena design: time model, rules, numbers, event-log schema v1.
+- `07-tournaments.md` — tournaments: cycle timetable, registration and locks, groups, bracket, match rules, scheduler, API.
 - `decisions.md` — decisions taken during implementation.
 
 ## Development Rules

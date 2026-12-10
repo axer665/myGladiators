@@ -23,6 +23,25 @@ services:
       postgres:
         condition: service_healthy
 
+  # D-59: runs scheduled tournament transitions (bin/scheduler.php). Same image and code as php; the php service
+  # applies migrations, and a tick that fails before they are in place is simply retried.
+  scheduler:
+    build:
+      context: ./docker/php
+    env_file: .env
+    init: true
+    restart: unless-stopped
+    working_dir: /var/www/backend
+    entrypoint: ["php", "bin/scheduler.php"]
+    volumes:
+      - ./backend:/var/www/backend
+      - vendor:/var/www/backend/vendor
+    depends_on:
+      postgres:
+        condition: service_healthy
+      php:
+        condition: service_started
+
   postgres:
     image: postgres:17-alpine
     environment:

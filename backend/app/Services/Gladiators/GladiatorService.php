@@ -14,6 +14,7 @@ use App\Models\School;
 use App\Repositories\ArenaRequestRepository;
 use App\Repositories\GladiatorRepository;
 use App\Repositories\SchoolRepository;
+use App\Repositories\TournamentRepository;
 
 /**
  * The player's roster. Every lookup is scoped to the current user's school:
@@ -28,6 +29,7 @@ final class GladiatorService
         private readonly ArenaRequestRepository $arenaRequests,
         private readonly HealthRecovery $recovery,
         private readonly Clock $clock,
+        private readonly TournamentRepository $tournaments,
     ) {
     }
 
@@ -62,8 +64,14 @@ final class GladiatorService
     {
         $this->db->transaction(function () use ($userId, $gladiatorId): void {
             $school = $this->schools->findByUserIdForUpdate($userId) ?? throw new NotFoundException('School not found.');
-            $gladiator = $this->gladiators->findActive($school->id, $gladiatorId)
+            $gladiator = $this->gladiators->findActiveForUpdate($school->id, $gladiatorId)
                 ?? throw new NotFoundException('Gladiator not found.');
+            if ($this->tournaments->lockingRegistration($gladiator->id) !== null) {
+                throw new BusinessRuleException(
+                    'gladiator_in_tournament',
+                    "{$gladiator->name} is registered for a tournament and cannot leave until it is over.",
+                );
+            }
             if ($this->arenaRequests->requestOfGladiator($gladiator->id) !== null) {
                 throw new BusinessRuleException(
                     'gladiator_in_arena',

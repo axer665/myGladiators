@@ -134,7 +134,8 @@ final class ArenaPresenter
 
         return [
             'id' => (int) $battle['id'],
-            'requestId' => (int) $battle['request_id'],
+            'requestId' => $battle['request_id'] === null ? null : (int) $battle['request_id'],
+            'tournamentMatchId' => isset($battle['tournament_match_id']) ? (int) $battle['tournament_match_id'] : null,
             'format' => (string) $battle['format'],
             'outcome' => (string) $battle['outcome'],
             'winnerSide' => $battle['winner_side'] === null ? null : (int) $battle['winner_side'],

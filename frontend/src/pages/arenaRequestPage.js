@@ -1,14 +1,8 @@
 import { h } from '../core/vdom/vdom.js';
 import { ResourceView } from '../components/resource.js';
-import { ActionError, BackLink, ClassList, STRATEGY_HINTS } from '../components/arena.js';
+import { ActionError, BackLink, ClassList, STRATEGIES, STRATEGY_HINTS } from '../components/arena.js';
 import { ClassBadge, HealthBar } from '../components/gladiator.js';
 import { eligibleGladiators, lineupDraft, lineupSaved, requestStatusText } from '../features/arena/arenaStore.js';
-
-const STRATEGIES = [
-  { id: 'aggressive', name: 'Aggressive' },
-  { id: 'balanced', name: 'Balanced' },
-  { id: 'defensive', name: 'Defensive' },
-];
 
 /**
  * One arena request: both lineups, the viewer's lineup form, ready / leave / cancel.

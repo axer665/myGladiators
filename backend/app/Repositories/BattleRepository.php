@@ -21,7 +21,7 @@ final class BattleRepository
      * @param array<string, mixed> $log
      */
     public function create(
-        int $requestId,
+        ?int $requestId,
         string $format,
         int $schemaVersion,
         int $seed,
@@ -31,12 +31,14 @@ final class BattleRepository
         ?int $winnerSide,
         int $ticks,
         DateTimeImmutable $at,
+        ?int $tournamentMatchId = null,
     ): int {
+        // A battle belongs to an ordinary request or to a tournament match (constraint battles_origin).
         return (int) $this->db->fetchValue(
-            'INSERT INTO battles (request_id, format, schema_version, seed, inputs, log, outcome, winner_side, ticks, fought_at)
-             VALUES (?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?) RETURNING id',
+            'INSERT INTO battles (request_id, tournament_match_id, format, schema_version, seed, inputs, log, outcome, winner_side, ticks, fought_at)
+             VALUES (?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?) RETURNING id',
             [
-                $requestId, $format, $schemaVersion, $seed,
+                $requestId, $tournamentMatchId, $format, $schemaVersion, $seed,
                 json_encode($inputs, JSON_THROW_ON_ERROR), json_encode($log, JSON_THROW_ON_ERROR),
                 $outcome, $winnerSide, $ticks, $at->format(DATE_ATOM),
             ],
@@ -66,7 +68,7 @@ final class BattleRepository
     public function find(int $id): ?array
     {
         $row = $this->db->fetchOne(
-            'SELECT id, request_id, format, outcome, winner_side, ticks, fought_at, log FROM battles WHERE id = ?',
+            'SELECT id, request_id, tournament_match_id, format, outcome, winner_side, ticks, fought_at, log FROM battles WHERE id = ?',
             [$id],
         );
         if ($row === null) {
@@ -110,7 +112,10 @@ final class BattleRepository
             'SELECT b.id, b.format, b.outcome, b.fought_at, mine.result, mine.reward, mine.gladiator_name,
                     theirs.gladiator_name AS opponent_gladiator, u.username AS opponent_name
              FROM (
-                 SELECT DISTINCT battle_id FROM battle_participants WHERE school_id = ? ORDER BY battle_id DESC LIMIT ?
+                 -- Ordinary arena battles only; tournament matches are shown on the tournament screen.
+                 SELECT DISTINCT p.battle_id FROM battle_participants p
+                 JOIN battles ob ON ob.id = p.battle_id AND ob.request_id IS NOT NULL
+                 WHERE p.school_id = ? ORDER BY p.battle_id DESC LIMIT ?
              ) recent
              JOIN battles b ON b.id = recent.battle_id
              JOIN LATERAL (

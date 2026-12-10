@@ -834,3 +834,122 @@ a:hover {
     color: #8fd07a;
   }
 }
+
+/* Tournaments */
+
+.alert--info {
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+}
+
+.alert--warning {
+  background: #fbf1d9;
+  color: #6b4a07;
+}
+
+@media (prefers-color-scheme: dark) {
+  .alert--warning {
+    background: #3a2f14;
+    color: #f0d48a;
+  }
+}
+
+.timetable,
+.pick-list {
+  margin: 8px 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+.timetable li {
+  padding: 2px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.pick-list li + li {
+  margin-top: 4px;
+}
+
+.bracket {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+@media (max-width: 760px) {
+  .bracket {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bracket__round {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 10px;
+}
+
+.bracket__title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.bracket__round > .muted {
+  margin: 0;
+}
+
+.bracket__match {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-size: 0.9rem;
+}
+
+.bracket__match--empty {
+  border-style: dashed;
+}
+
+.bracket__side {
+  padding: 2px 0;
+}
+
+.bracket__side--mine .bracket__school {
+  color: var(--color-primary);
+}
+
+.bracket__side--won .bracket__school {
+  font-weight: 700;
+}
+
+.bracket__side--lost {
+  opacity: 0.65;
+}
+
+.bracket__note {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+}
+
+.bracket__winner {
+  margin-top: 12px;
+  font-weight: 700;
+}
+
+.server-clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 10px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.server-clock__time {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}

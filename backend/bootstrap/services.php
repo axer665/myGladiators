@@ -30,6 +30,7 @@ use App\Core\View;
 use App\Domain\Arena\ArenaRewards;
 use App\Domain\Combat\BattleSimulator;
 use App\Domain\Combat\CombatRules;
+use App\Domain\Combat\Strategy;
 use App\Domain\Gladiators\GladiatorGenerator;
 use App\Domain\Gladiators\HealthRecovery;
 use App\Domain\Gladiators\TraitScale;
@@ -50,6 +51,13 @@ use App\Repositories\SchoolRepository;
 use App\Repositories\TraderOfferRepository;
 use App\Repositories\UserRepository;
 use App\Services\Arena\ArenaService;
+use App\Services\Tournaments\TournamentService;
+use App\Repositories\TournamentRepository;
+use App\Domain\Tournaments\TournamentSchedule;
+use App\Domain\Tournaments\GroupFormation;
+use App\Validators\TournamentValidator;
+use App\Presenters\TournamentPresenter;
+use App\Controllers\Api\TournamentController;
 use App\Services\Auth\AuthService;
 use App\Services\Auth\RegistrationService;
 use App\Services\Gladiators\GladiatorService;
@@ -113,6 +121,12 @@ return static function (array $config): Container {
         $balance['arena']['rewards']['loss'],
     ));
     $c->set(BattleSimulator::class, static fn () => new BattleSimulator(new CombatRules($balance['combat'])));
+    $c->set(TournamentSchedule::class, static fn () => new TournamentSchedule(
+        $balance['tournaments']['cycle_hours'],
+        $balance['tournaments']['registration_minutes'],
+        $balance['tournaments']['rounds'],
+    ));
+    $c->set(GroupFormation::class, static fn () => new GroupFormation($balance['tournaments']['group_size']));
 
     // Repositories
     foreach ([
@@ -124,6 +138,7 @@ return static function (array $config): Container {
         TraderOfferRepository::class,
         ArenaRequestRepository::class,
         BattleRepository::class,
+        TournamentRepository::class,
     ] as $repository) {
         $c->set($repository, static fn (Container $c) => new $repository($c->get(Database::class)));
     }
@@ -156,6 +171,7 @@ return static function (array $config): Container {
         $c->get(ArenaRequestRepository::class),
         $c->get(HealthRecovery::class),
         $c->get(Clock::class),
+        $c->get(TournamentRepository::class),
     ));
     $c->set(TraderService::class, static fn (Container $c) => new TraderService(
         $c->get(Database::class),
@@ -183,12 +199,36 @@ return static function (array $config): Container {
         $c->get(ArenaRewards::class),
         $c->get(Randomizer::class),
         $c->get(Clock::class),
+        $c->get(TournamentRepository::class),
         $balance['arena']['team_sizes'],
+    ));
+    $c->set(TournamentValidator::class, static fn () => new TournamentValidator($balance['tournaments']['roster_size']));
+    $c->set(TournamentService::class, static fn (Container $c) => new TournamentService(
+        $c->get(Database::class),
+        $c->get(SchoolRepository::class),
+        $c->get(GladiatorRepository::class),
+        $c->get(ArenaRequestRepository::class),
+        $c->get(TournamentRepository::class),
+        $c->get(BattleRepository::class),
+        $c->get(LedgerRepository::class),
+        $c->get(BattleSimulator::class),
+        $c->get(HealthRecovery::class),
+        $c->get(Randomizer::class),
+        $c->get(Clock::class),
+        $c->get(TournamentSchedule::class),
+        $c->get(GroupFormation::class),
+        $balance['tournaments']['roster_size'],
+        $balance['tournaments']['rewards'],
+        Strategy::from($balance['tournaments']['automatic_strategy']),
     ));
 
     // Presenters
     $c->set(GladiatorPresenter::class, static fn (Container $c) => new GladiatorPresenter($c->get(TraitScale::class)));
     $c->set(ArenaPresenter::class, static fn (Container $c) => new ArenaPresenter($c->get(GladiatorPresenter::class)));
+    $c->set(TournamentPresenter::class, static fn (Container $c) => new TournamentPresenter(
+        $c->get(GladiatorPresenter::class),
+        $balance['tournaments']['roster_size'],
+    ));
 
     // Controllers
     $c->set(HealthController::class, static fn (Container $c) => new HealthController($c->get(Database::class)));
@@ -230,6 +270,11 @@ return static function (array $config): Container {
         $balance['arena']['formats'],
         $balance['slave_trader']['classes'],
         $balance['arena']['rewards'],
+    ));
+    $c->set(TournamentController::class, static fn (Container $c) => new TournamentController(
+        $c->get(TournamentService::class),
+        $c->get(TournamentValidator::class),
+        $c->get(TournamentPresenter::class),
     ));
 
     return $c;

@@ -17,6 +17,13 @@ import {
   loadRequest,
   runArenaAction,
 } from '../features/arena/arenaStore.js';
+import {
+  createTournamentFormStore,
+  createTournamentStore,
+  loadTournaments,
+  serverClockOffset,
+  stageRefreshDelay,
+} from '../features/tournaments/tournamentStore.js';
 import { createReplay } from '../features/battle/replay.js';
 import { createReplayPlayer } from '../features/battle/player.js';
 import { AppLayout } from '../components/layout.js';
@@ -27,6 +34,7 @@ import { TraderPage } from '../pages/traderPage.js';
 import { ArenaPage } from '../pages/arenaPage.js';
 import { ArenaRequestPage } from '../pages/arenaRequestPage.js';
 import { BattlePage } from '../pages/battlePage.js';
+import { TournamentPage } from '../pages/tournamentPage.js';
 import { NotFoundPage } from '../pages/notFoundPage.js';
 
 const container = document.getElementById('app');
@@ -44,6 +52,10 @@ const arenaRequest = createKeyedResourceStore();
 const battle = createKeyedResourceStore();
 const arenaAction = createArenaActionStore();
 const arenaForm = createArenaFormStore();
+const tournaments = createTournamentStore();
+const tournamentForm = createTournamentFormStore();
+// Server time shown on the tournament page: the device clock corrected by the offset measured on each load.
+const serverClock = createStore({ now: null }, { ticked: (_state, now) => ({ now }) });
 const replay = createStore(
   { tick: 0, playing: false, speed: 1, error: null },
   {
@@ -70,6 +82,7 @@ const reload = {
   arena: () => loadArena(arena, http, { force: true }),
   request: () => loadRequest(arenaRequest, http, route.getState().params.id, { force: true }),
   battle: () => loadBattle(battle, http, route.getState().params.id, { force: true }),
+  tournaments: () => loadTournaments(tournaments, http, { force: true }),
 };
 
 async function onBuy(offerId) {
@@ -151,6 +164,35 @@ async function onReady(requestId) {
   }
 }
 
+// Tournament actions answer with the whole tournament screen.
+async function runTournamentAction(name, perform) {
+  const { ok, result } = await runArenaAction(arenaAction, name, perform);
+  if (ok) {
+    tournamentForm.actions.reset();
+    tournaments.actions.loaded(result);
+  } else {
+    reload.tournaments();
+  }
+}
+
+function onRegisterTournament(gladiatorIds) {
+  return runTournamentAction('register', () => http.post('/api/tournaments/registration', { gladiatorIds }));
+}
+
+function onCancelTournament() {
+  if (!window.confirm('Cancel your tournament registration? Your four gladiators are unlocked.')) {
+    return Promise.resolve();
+  }
+  return runTournamentAction('cancel', () => http.post('/api/tournaments/registration/cancel'));
+}
+
+function onSelectTournament(choice) {
+  if (!window.confirm('Confirm this gladiator and strategy? The choice cannot be changed.')) {
+    return Promise.resolve();
+  }
+  return runTournamentAction('select', () => http.post('/api/tournaments/selection', choice));
+}
+
 function currentPage() {
   const { name, params } = route.getState();
   switch (name) {
@@ -184,6 +226,19 @@ function currentPage() {
         onChooseFormat: arenaForm.actions.formatChosen,
         onCreate,
         onJoin,
+      });
+    case 'tournaments':
+      return TournamentPage({
+        tournamentState: tournaments.getState(),
+        serverNow: serverClock.getState().now,
+        formState: tournamentForm.getState(),
+        actionState: arenaAction.getState(),
+        onRetry: reload.tournaments,
+        onToggle: tournamentForm.actions.toggled,
+        onRegister: onRegisterTournament,
+        onCancel: onCancelTournament,
+        onChoose: tournamentForm.actions.chose,
+        onSelect: onSelectTournament,
       });
     case 'arenaRequest':
       return ArenaRequestPage({
@@ -293,7 +348,7 @@ function scheduleRender() {
 
 for (const store of [
   session, school, roster, release, trader, purchase, route,
-  arena, arenaRequest, battle, arenaAction, arenaForm, replay,
+  arena, arenaRequest, battle, arenaAction, arenaForm, replay, tournaments, tournamentForm, serverClock,
 ]) {
   store.subscribe(scheduleRender);
 }
@@ -310,6 +365,45 @@ function scheduleBatchRefresh() {
   batchTimer = setTimeout(() => reload.trader(), Math.min(delay, 2 ** 31 - 1));
 }
 trader.select((state) => state.data, scheduleBatchRefresh);
+
+// The server clock ticks every second while the tournament page is open. Its offset to the device clock is measured
+// once, from the first tournament screen; after that the page counts on its own, without asking the server again.
+let clockOffset = null;
+let clockTimer = null;
+function serverNow() {
+  return clockOffset === null ? null : Date.now() + clockOffset;
+}
+function tickServerClock() {
+  serverClock.actions.ticked(serverNow());
+}
+function scheduleServerClock() {
+  clearInterval(clockTimer);
+  if (route.getState().name !== 'tournaments') {
+    return;
+  }
+  tickServerClock();
+  clockTimer = setInterval(tickServerClock, 1000);
+}
+// No polling: the screen is reloaded once when the timetable reaches its next stage (registration closes, a round
+// is fought, the next cycle opens), a little after it so the scheduler's tick (every 15 s) has run.
+const STAGE_REFRESH_GRACE_MS = 20000;
+let stageRefreshTimer = null;
+function scheduleStageRefresh() {
+  clearTimeout(stageRefreshTimer);
+  const data = tournaments.getState().data;
+  if (route.getState().name !== 'tournaments' || !data) {
+    return;
+  }
+  const delay = stageRefreshDelay(data.cycle.nextChangeAt, serverNow(), STAGE_REFRESH_GRACE_MS);
+  stageRefreshTimer = setTimeout(() => reload.tournaments(), Math.min(delay, 2 ** 31 - 1));
+}
+tournaments.select((state) => state.data, (data) => {
+  if (data?.serverTime && clockOffset === null) {
+    clockOffset = serverClockOffset(data.serverTime);
+    tickServerClock();
+  }
+  scheduleStageRefresh();
+});
 
 // The other player's moves (joining, lineups, ready) are picked up by polling while an arena page is open.
 const ARENA_POLL_MS = { arena: 10000, arenaRequest: 3000 };
@@ -358,6 +452,8 @@ const router = createRouter({
     arenaAction.actions.cleared();
     scheduleBatchRefresh();
     scheduleArenaPoll();
+    scheduleServerClock();
+    scheduleStageRefresh();
 
     switch (match.name) {
       case 'school':
@@ -376,6 +472,9 @@ const router = createRouter({
         break;
       case 'arena':
         reload.arena();
+        break;
+      case 'tournaments':
+        reload.tournaments();
         break;
       case 'arenaRequest':
         reload.request();

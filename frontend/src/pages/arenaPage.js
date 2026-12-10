@@ -1,6 +1,6 @@
 import { h } from '../core/vdom/vdom.js';
 import { ResourceView } from '../components/resource.js';
-import { ActionError, ClassList, RESULT_LABELS } from '../components/arena.js';
+import { ActionError, ArenaTabs, ClassList, RESULT_LABELS } from '../components/arena.js';
 import { requestStatusText } from '../features/arena/arenaStore.js';
 import { formatCoins, formatDate } from '../features/shared/format.js';
 
@@ -21,6 +21,7 @@ import { formatCoins, formatDate } from '../features/shared/format.js';
 export function ArenaPage({ arenaState, formState, actionState, onRetry, onToggleClass, onChooseFormat, onCreate, onJoin }) {
   return h('section', { class: 'page arena' },
     h('header', { class: 'page-header' }, h('h1', null, 'Arena')),
+    ArenaTabs('arena'),
     ActionError(actionState),
     ResourceView(arenaState, (arena) => [
       h('p', { class: 'muted' },

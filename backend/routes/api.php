@@ -6,6 +6,7 @@ use App\Controllers\Api\ArenaController;
 use App\Controllers\Api\GladiatorController;
 use App\Controllers\Api\SchoolController;
 use App\Controllers\Api\SessionController;
+use App\Controllers\Api\TournamentController;
 use App\Controllers\Api\TraderController;
 use App\Core\Routing\Router;
 use App\Middleware\Authenticate;
@@ -32,6 +33,12 @@ return static function (Router $router): void {
             $router->post('/arena/requests/{id:\d+}/cancel', [ArenaController::class, 'cancel']);
             $router->post('/arena/requests/{id:\d+}/lineup', [ArenaController::class, 'lineup']);
             $router->post('/arena/requests/{id:\d+}/ready', [ArenaController::class, 'ready']);
+
+            // D-54 – D-60: tournaments of the current cycle.
+            $router->get('/tournaments', [TournamentController::class, 'show']);
+            $router->post('/tournaments/registration', [TournamentController::class, 'register']);
+            $router->post('/tournaments/registration/cancel', [TournamentController::class, 'cancel']);
+            $router->post('/tournaments/selection', [TournamentController::class, 'select']);
 
             $router->get('/battles/{id:\d+}', [ArenaController::class, 'battle']);
         });

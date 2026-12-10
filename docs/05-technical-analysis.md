@@ -1,7 +1,7 @@
 # Technical Analysis and Implementation Roadmap
 
 Status: **Approved 2026-12-08** for phases 1–4. Gameplay questions in §7 remain open.
-Resolved since approval (see `decisions.md` D-20–D-53): G-1, G-2, G-3, G-5, G-6, G-7, G-10 (standard kits), G-13, G-14, C-1–C-8, C-10–C-12, M-1, M-3–M-6. Phases 5, 6 and 8–13 (school, trader, combat, arena, replay, 2x2) are implemented; injuries (C-9) stay open.
+Resolved since approval (see `decisions.md` D-20–D-60): G-1, G-2, G-3, G-5, G-6, G-7, G-10 (standard kits), G-13, G-14, C-1–C-8, C-10–C-12, M-1, M-3–M-6. Phases 5, 6 and 8–13 (school, trader, combat, arena, replay, 2x2) and tournaments (`07-tournaments.md`) are implemented; injuries (C-9) and tournament reward amounts (D-60) stay open.
 Implementation-time changes to this plan are recorded in `decisions.md` (notably D-12: the router lives in `app/Core/Routing/`; D-13: a small explicit service registry is used).
 Sources: `README.md`, `01-technical-architecture.md`, `02-application-and-gameplay.md`, `03-combat-system.md`, `04-public-site-authentication.md`.
 

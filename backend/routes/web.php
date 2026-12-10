@@ -33,5 +33,6 @@ return static function (Router $router): void {
         $router->get('/arena', [ShellController::class, 'show']);
         $router->get('/arena/requests/{id:\d+}', [ShellController::class, 'show']);
         $router->get('/arena/battles/{id:\d+}', [ShellController::class, 'show']);
+        $router->get('/arena/tournaments', [ShellController::class, 'show']);
     });
 };
