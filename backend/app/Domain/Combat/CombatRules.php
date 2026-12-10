@@ -95,6 +95,38 @@ final readonly class CombatRules
         return max(1, intdiv($raw, 1000 * 10 * 100));
     }
 
+    /**
+     * Injury chance in per mille for a critical hit of $damage landing on $part of a $class fighter (D-62):
+     * base + per_damage × damage, capped, then lowered by the class's protection of that part (percent).
+     */
+    public function injuryChance(int $damage, GladiatorClass $class, string $part): int
+    {
+        $c = $this->config['injuries'];
+        $chance = min((int) $c['chance']['max'], (int) $c['chance']['base'] + (int) $c['chance']['per_damage'] * $damage);
+        $protection = self::clamp((int) ($c['protection'][$class->value][$part] ?? 0), 0, 100);
+
+        return max(0, intdiv($chance * (100 - $protection), 100));
+    }
+
+    /**
+     * The body part a critical hit lands on, from a roll between 1 and the sum of the body part weights.
+     */
+    public function bodyPartFor(int $roll): string
+    {
+        foreach ($this->config['injuries']['body_parts'] as $part => $p) {
+            $roll -= (int) $p['weight'];
+            if ($roll <= 0) {
+                return $part;
+            }
+        }
+        throw new \InvalidArgumentException('Body part roll out of range.');
+    }
+
+    public function bodyPartWeightTotal(): int
+    {
+        return array_sum(array_map(static fn (array $p): int => (int) $p['weight'], $this->config['injuries']['body_parts']));
+    }
+
     public static function clamp(int $value, int $min, int $max): int
     {
         return max($min, min($max, $value));

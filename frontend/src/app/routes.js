@@ -8,6 +8,7 @@ export const routes = [
   { name: 'gladiators', path: '/school/gladiators', section: 'school' },
   { name: 'gladiator', path: '/school/gladiators/:id', section: 'school' },
   { name: 'trader', path: '/school/trader', section: 'school' },
+  { name: 'doctor', path: '/school/doctor', section: 'school' },
   { name: 'arena', path: '/arena', section: 'arena' },
   { name: 'tournaments', path: '/arena/tournaments', section: 'arena' },
   { name: 'arenaRequest', path: '/arena/requests/:id', section: 'arena' },

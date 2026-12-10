@@ -953,3 +953,48 @@ a:hover {
   font-size: 1.25rem;
   font-variant-numeric: tabular-nums;
 }
+
+/* Doctor */
+
+.doctor__procedures {
+  font-weight: 700;
+}
+
+.doctor__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doctor__gladiator {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.doctor__gladiator:hover {
+  border-color: var(--color-primary);
+}
+
+.doctor__gladiator--active {
+  border-color: var(--color-primary);
+  box-shadow: inset 3px 0 0 var(--color-primary);
+}
+
+.doctor__name {
+  font-weight: 600;
+}
+
+.doctor__header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}

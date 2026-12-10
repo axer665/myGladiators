@@ -57,6 +57,15 @@ use App\Domain\Tournaments\TournamentSchedule;
 use App\Domain\Tournaments\GroupFormation;
 use App\Validators\TournamentValidator;
 use App\Presenters\TournamentPresenter;
+use App\Domain\Gladiators\InjuryCatalog;
+use App\Repositories\InjuryRepository;
+use App\Services\Gladiators\BattleAftermath;
+use App\Controllers\Api\DoctorController;
+use App\Domain\School\DoctorProcedures;
+use App\Presenters\DoctorPresenter;
+use App\Presenters\InjuryPresenter;
+use App\Services\School\DoctorService;
+use App\Validators\DoctorValidator;
 use App\Controllers\Api\TournamentController;
 use App\Services\Auth\AuthService;
 use App\Services\Auth\RegistrationService;
@@ -139,6 +148,7 @@ return static function (array $config): Container {
         ArenaRequestRepository::class,
         BattleRepository::class,
         TournamentRepository::class,
+        InjuryRepository::class,
     ] as $repository) {
         $c->set($repository, static fn (Container $c) => new $repository($c->get(Database::class)));
     }
@@ -186,6 +196,12 @@ return static function (array $config): Container {
         $c->get(Clock::class),
     ));
 
+    $c->set(InjuryCatalog::class, static fn () => new InjuryCatalog($balance['combat']['injuries']));
+    $c->set(BattleAftermath::class, static fn (Container $c) => new BattleAftermath(
+        $c->get(GladiatorRepository::class),
+        $c->get(InjuryRepository::class),
+        $c->get(InjuryCatalog::class),
+    ));
     $c->set(ArenaValidator::class, static fn () => new ArenaValidator($balance['arena']['formats']));
     $c->set(ArenaService::class, static fn (Container $c) => new ArenaService(
         $c->get(Database::class),
@@ -200,6 +216,7 @@ return static function (array $config): Container {
         $c->get(Randomizer::class),
         $c->get(Clock::class),
         $c->get(TournamentRepository::class),
+        $c->get(BattleAftermath::class),
         $balance['arena']['team_sizes'],
     ));
     $c->set(TournamentValidator::class, static fn () => new TournamentValidator($balance['tournaments']['roster_size']));
@@ -220,14 +237,35 @@ return static function (array $config): Container {
         $balance['tournaments']['roster_size'],
         $balance['tournaments']['rewards'],
         Strategy::from($balance['tournaments']['automatic_strategy']),
+        $c->get(BattleAftermath::class),
+        $c->get(InjuryRepository::class),
+    ));
+
+    $c->set(DoctorProcedures::class, static fn () => new DoctorProcedures(
+        $balance['doctor']['procedures_by_level'],
+        $balance['doctor']['regeneration_minutes'],
+    ));
+    $c->set(DoctorValidator::class, static fn () => new DoctorValidator());
+    $c->set(DoctorService::class, static fn (Container $c) => new DoctorService(
+        $c->get(Database::class),
+        $c->get(SchoolRepository::class),
+        $c->get(BuildingRepository::class),
+        $c->get(GladiatorRepository::class),
+        $c->get(InjuryRepository::class),
+        $c->get(DoctorProcedures::class),
+        $c->get(HealthRecovery::class),
+        $c->get(Clock::class),
     ));
 
     // Presenters
+    $c->set(DoctorPresenter::class, static fn (Container $c) => new DoctorPresenter($c->get(InjuryPresenter::class)));
+    $c->set(InjuryPresenter::class, static fn (Container $c) => new InjuryPresenter($c->get(InjuryCatalog::class)));
     $c->set(GladiatorPresenter::class, static fn (Container $c) => new GladiatorPresenter($c->get(TraitScale::class)));
     $c->set(ArenaPresenter::class, static fn (Container $c) => new ArenaPresenter($c->get(GladiatorPresenter::class)));
     $c->set(TournamentPresenter::class, static fn (Container $c) => new TournamentPresenter(
         $c->get(GladiatorPresenter::class),
         $balance['tournaments']['roster_size'],
+        $c->get(InjuryPresenter::class),
     ));
 
     // Controllers
@@ -275,6 +313,12 @@ return static function (array $config): Container {
         $c->get(TournamentService::class),
         $c->get(TournamentValidator::class),
         $c->get(TournamentPresenter::class),
+    ));
+
+    $c->set(DoctorController::class, static fn (Container $c) => new DoctorController(
+        $c->get(DoctorService::class),
+        $c->get(DoctorValidator::class),
+        $c->get(DoctorPresenter::class),
     ));
 
     return $c;

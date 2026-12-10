@@ -22,6 +22,8 @@ final readonly class Gladiator
         public string $status,
         public DateTimeImmutable $acquiredAt,
         public DateTimeImmutable $healthUpdatedAt,
+        /** Sum of active injury penalties (D-63). */
+        public int $injuryPenalty = 0,
     ) {
     }
 
@@ -41,15 +43,16 @@ final readonly class Gladiator
             (string) $row['status'],
             new DateTimeImmutable((string) $row['acquired_at']),
             new DateTimeImmutable((string) $row['health_updated_at']),
+            (int) ($row['injury_penalty'] ?? 0),
         );
     }
 
     /**
-     * Maximum health after injuries. No injuries exist yet (healer phase), so it equals the base.
+     * Maximum health after injuries: base minus every active injury's penalty (D-63).
      */
     public function maxHealth(): int
     {
-        return $this->baseMaxHealth;
+        return $this->baseMaxHealth - $this->injuryPenalty;
     }
 
     /**
@@ -64,7 +67,7 @@ final readonly class Gladiator
 
         return new self(
             $this->id, $this->schoolId, $this->name, $this->class, $this->traits, $this->baseMaxHealth,
-            $health, $this->status, $this->acquiredAt, $this->healthUpdatedAt,
+            $health, $this->status, $this->acquiredAt, $this->healthUpdatedAt, $this->injuryPenalty,
         );
     }
 }

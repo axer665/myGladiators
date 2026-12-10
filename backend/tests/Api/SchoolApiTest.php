@@ -19,7 +19,7 @@ final class SchoolApiTest extends ApiTestCase
             [
                 ['type' => 'barracks', 'name' => 'Barracks', 'level' => 1],
                 ['type' => 'massage_room', 'name' => 'Massage room', 'level' => 1],
-                ['type' => 'healer', 'name' => 'Healer', 'level' => 1],
+                ['type' => 'healer', 'name' => 'Doctor', 'level' => 1],
                 ['type' => 'forge', 'name' => 'Forge', 'level' => 1],
                 ['type' => 'slave_trader', 'name' => 'Slave trader', 'level' => 1],
             ],

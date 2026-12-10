@@ -20,7 +20,7 @@ enum BuildingType: string
         return match ($this) {
             self::Barracks => 'Barracks',
             self::MassageRoom => 'Massage room',
-            self::Healer => 'Healer',
+            self::Healer => 'Doctor',
             self::Forge => 'Forge',
             self::SlaveTrader => 'Slave trader',
         };

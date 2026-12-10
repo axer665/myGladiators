@@ -504,7 +504,13 @@ final class TeamBattleTest extends TestCase
                 self::assertSame(0, $fighter['slot']);
                 unset($log['fighters'][$k]['slot']);
             }
-            $log['events'] = array_values(array_filter($log['events'], static fn (array $e): bool => $e['type'] !== 'target'));
+            // D-52 added `target`, D-61/D-62 the `critical` flag and `injury` events. Without them, nothing changed:
+            // injury rolls use their own random stream and never alter the fight.
+            $log['events'] = array_values(array_filter($log['events'], static fn (array $e): bool => !in_array($e['type'], ['target', 'injury'], true)));
+            $log['events'] = array_map(static function (array $e): array {
+                unset($e['critical']);
+                return $e;
+            }, $log['events']);
             self::assertSame($case['md5'], md5(json_encode($log)), "1x1 {$case['a']} vs {$case['b']} changed");
             self::assertCount(2, self::events($battle, 'target'), 'each fighter picks its only opponent once');
         }

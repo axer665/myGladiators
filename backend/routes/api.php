@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Controllers\Api\ArenaController;
+use App\Controllers\Api\DoctorController;
 use App\Controllers\Api\GladiatorController;
 use App\Controllers\Api\SchoolController;
 use App\Controllers\Api\SessionController;
@@ -41,6 +42,10 @@ return static function (Router $router): void {
             $router->post('/tournaments/selection', [TournamentController::class, 'select']);
 
             $router->get('/battles/{id:\d+}', [ArenaController::class, 'battle']);
+
+            // D-64: the doctor treats injuries, one procedure per injury.
+            $router->get('/doctor', [DoctorController::class, 'show']);
+            $router->post('/doctor/treatments', [DoctorController::class, 'treat']);
         });
     });
 };

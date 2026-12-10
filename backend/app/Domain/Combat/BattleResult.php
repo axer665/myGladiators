@@ -36,4 +36,30 @@ final readonly class BattleResult
 
         return $health;
     }
+
+    /**
+     * Injuries received in this battle (D-63), by gladiator id, in the order they happened.
+     *
+     * @return array<int, list<array{injury: string, part: string, penalty: int, tick: int}>>
+     */
+    public function injuriesByGladiator(): array
+    {
+        $ids = [];
+        foreach ($this->log['fighters'] as $fighter) {
+            $ids[$fighter['index']] = (int) $fighter['gladiatorId'];
+        }
+        $injuries = [];
+        foreach ($this->log['events'] as $event) {
+            if ($event['type'] === 'injury') {
+                $injuries[$ids[$event['f']]][] = [
+                    'injury' => $event['injury'],
+                    'part' => $event['part'],
+                    'penalty' => $event['penalty'],
+                    'tick' => $event['t'],
+                ];
+            }
+        }
+
+        return $injuries;
+    }
 }

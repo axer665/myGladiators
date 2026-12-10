@@ -33,6 +33,7 @@ export function SchoolTabs(active) {
     { name: 'school', href: '/school', label: 'Overview' },
     { name: 'gladiators', href: '/school/gladiators', label: 'Gladiators' },
     { name: 'trader', href: '/school/trader', label: 'Slave trader' },
+    { name: 'doctor', href: '/school/doctor', label: 'Doctor' },
   ];
 
   return h('nav', { class: 'tabs', 'aria-label': 'School sections' },

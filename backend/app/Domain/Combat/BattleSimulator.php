@@ -30,6 +30,8 @@ final class BattleSimulator
     /** @var array<string, mixed> */
     private readonly array $c;
     private Randomizer $rng;
+    /** Separate stream for injury rolls (D-62), so injuries never change the rest of the fight. */
+    private ?Randomizer $injuryRng = null;
     /** @var list<Fighter> */
     private array $fighters = [];
     /** @var list<array<string, mixed>> */
@@ -93,6 +95,9 @@ final class BattleSimulator
         }
 
         $this->rng = new Randomizer(new Xoshiro256StarStar($seed));
+        $this->injuryRng = isset($this->c['injuries'])
+            ? new Randomizer(new Xoshiro256StarStar(hash('sha256', 'injuries:' . $seed, true)))
+            : null;
         $this->events = [];
         $this->schedule = [];
         $this->threats = [];
@@ -1102,7 +1107,13 @@ final class BattleSimulator
             ),
         };
         $d->health = max(0, $d->health - $damage);
-        $this->emit($t, 'hit', ['f' => $a->index, 'target' => $d->index, 'attack' => $attack, 'damage' => $damage, 'health' => $d->health]);
+        // A critical (strong) hit is a heavy attack that lands and deals damage (D-61). Only these may injure.
+        $critical = $attack === 'heavy' && $damage > 0;
+        $this->emit($t, 'hit', ['f' => $a->index, 'target' => $d->index, 'attack' => $attack, 'damage' => $damage, 'health' => $d->health]
+            + ($critical ? ['critical' => true] : []));
+        if ($critical) {
+            $this->injure($t, $a, $d, $damage);
+        }
 
         if ($d->health === 0) {
             $d->defeated = true;
@@ -1118,6 +1129,32 @@ final class BattleSimulator
         } elseif (in_array($attack, self::ORDINARY_ATTACKS, true)) {
             $this->knockback($t, $d, $a, $this->c['light_knockback']['hit'], 'hit');
         }
+    }
+
+    /**
+     * Rolls whether a critical hit injures the defender (D-62): body part first, then the chance for that part.
+     * The injury is only recorded here; it lowers maximum health when the battle result is saved (D-63).
+     */
+    private function injure(int $t, Fighter $a, Fighter $d, int $damage): void
+    {
+        if ($this->injuryRng === null) {
+            return;
+        }
+        $part = $this->rules->bodyPartFor($this->injuryRng->getInt(1, $this->rules->bodyPartWeightTotal()));
+        $chance = $this->rules->injuryChance($damage, $d->setup->class, $part);
+        if ($this->injuryRng->getInt(1, 1000) > $chance) {
+            return;
+        }
+        $type = (string) $this->c['injuries']['body_parts'][$part]['injury'];
+        $injury = $this->c['injuries']['types'][$type];
+        $this->emit($t, 'injury', [
+            'f' => $d->index,
+            'by' => $a->index,
+            'part' => $part,
+            'injury' => $type,
+            'name' => (string) $injury['name'],
+            'penalty' => (int) $injury['penalty'],
+        ]);
     }
 
     private function multiplier(string $attack): int

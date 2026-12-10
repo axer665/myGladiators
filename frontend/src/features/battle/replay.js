@@ -64,6 +64,9 @@ export function createReplay(log) {
       immobilizedUntil: -1,
       offBalanceUntil: -1,
       defeated: false,
+      // Injuries received so far in this fight (server events, D-62); they lower maximum health after it.
+      injuries: [],
+      defeated: false,
       // Team battles: the enemy this fighter goes after, and the ally it covers with its shield.
       target: null,
       covering: null,
@@ -121,7 +124,11 @@ export function createReplay(log) {
         const target = fighters[event.target];
         if (event.type === 'hit') {
           target.health = event.health;
-          addFloater(event, event.target, event.damage > 0 ? `-${event.damage}` : 'Netted', 'hit');
+          if (event.critical) {
+            addFloater(event, event.target, `Critical -${event.damage}`, 'critical');
+          } else {
+            addFloater(event, event.target, event.damage > 0 ? `-${event.damage}` : 'Netted', 'hit');
+          }
         } else if (event.type === 'blocked') {
           addFloater(event, event.target, event.by === 'stance' ? 'Stance' : event.by === 'parry' ? 'Parried' : 'Blocked', 'block');
         } else if (event.type === 'dodged') {
@@ -182,6 +189,11 @@ export function createReplay(log) {
         event.values.forEach((value, i) => {
           fighters[i].energy = value;
         });
+        break;
+      case 'injury':
+        // Decided by the server (D-62); the replay only shows it. Maximum health drops after the battle.
+        f.injuries = [...f.injuries, { name: event.name, part: event.part, penalty: event.penalty }];
+        addFloater(event, event.f, `Injured: ${event.name}`, 'injury', 18);
         break;
       case 'defeated':
         f.defeated = true;
@@ -269,6 +281,7 @@ export function createReplay(log) {
           shield: fighter.shield,
           spears: fighter.spears,
           net: fighter.net,
+          injuries: fighter.injuries,
           x,
           y,
           facing: opponentX >= x ? 1 : -1,
@@ -353,6 +366,9 @@ export function describeEvent(event, fighters) {
       }
       return null;
     case 'hit':
+      if (event.critical) {
+        return `${name(event.f)}'s ${attack} lands a critical hit on ${name(event.target)} for ${event.damage}.`;
+      }
       return event.attack === 'net'
         ? `${name(event.f)}'s net entangles ${name(event.target)}.`
         : `${name(event.f)}'s ${attack} hits ${name(event.target)} for ${event.damage}.`;
@@ -381,6 +397,8 @@ export function describeEvent(event, fighters) {
       return `${name(event.f)} stops to catch breath.`;
     case 'freed':
       return `${name(event.f)} breaks free of the net.`;
+    case 'injury':
+      return `${name(event.f)} is injured: ${event.name} (${event.part}), -${event.penalty} maximum health after the fight.`;
     case 'defeated':
       return `${name(event.f)} is defeated.`;
     case 'end':

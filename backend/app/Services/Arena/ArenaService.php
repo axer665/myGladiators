@@ -16,6 +16,8 @@ use App\Domain\Combat\Strategy;
 use App\Domain\Gladiators\GladiatorClass;
 use App\Domain\Gladiators\HealthRecovery;
 use App\Models\ArenaRequest;
+use App\Models\Gladiator;
+use App\Services\Gladiators\BattleAftermath;
 use App\Models\School;
 use App\Repositories\ArenaRequestRepository;
 use App\Repositories\BattleRepository;
@@ -48,6 +50,7 @@ final class ArenaService
         private readonly Randomizer $randomizer,
         private readonly Clock $clock,
         private readonly TournamentRepository $tournaments,
+        private readonly BattleAftermath $aftermath,
         /** @var array<string, int> gladiators per school, by format (D-53) */
         private readonly array $teamSizes = ['1x1' => 1],
     ) {
@@ -294,6 +297,8 @@ final class ArenaService
         );
 
         $healthAfter = $result->healthByGladiator();
+        // Injuries, lower maximum health and capped current health (D-63).
+        $this->aftermath->apply($result, $battleId, array_map(static fn (array $m): Gladiator => $m['gladiator'], $members), $now);
         foreach ($members as ['side' => $side, 'slot' => $slot, 'gladiator' => $gladiator, 'setup' => $setup]) {
             $school = $schools[$gladiator->schoolId];
             $arenaResult = ArenaResult::forSide($result, $side);
@@ -313,7 +318,6 @@ final class ArenaService
                 'health_before' => $gladiator->currentHealth,
                 'health_after' => $healthAfter[$gladiator->id],
             ]);
-            $this->gladiators->updateHealth($gladiator->id, $healthAfter[$gladiator->id], $now);
 
             if ($reward > 0) {
                 $balance = $school->balance + $reward;

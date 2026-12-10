@@ -15,7 +15,7 @@ use DateTimeImmutable;
  */
 final readonly class TournamentPresenter
 {
-    public function __construct(private GladiatorPresenter $gladiators, private int $rosterSize)
+    public function __construct(private GladiatorPresenter $gladiators, private int $rosterSize, private InjuryPresenter $injuries)
     {
     }
 
@@ -64,8 +64,7 @@ final readonly class TournamentPresenter
                 ...$this->gladiators->gladiator($m['gladiator']),
                 'locked' => $m['locked'],
                 'available' => $m['gladiator']->currentHealth >= 1,
-                // Injuries do not exist yet (C-9); the field is here so the screen does not change when they do.
-                'injuries' => [],
+                'injuries' => $this->injuries->list($m['injuries']),
             ], $data['roster']),
             'candidates' => array_map(fn (array $c): array => [
                 ...$this->gladiators->gladiator($c['gladiator']),

@@ -281,13 +281,13 @@ function drawProjectile(ctx, p, x, y) {
   }
 }
 
-const FLOATER_COLOURS = { hit: '#a3221a', block: '#5e4416', dodge: '#245a8c', miss: '#555', defeat: '#000' };
+const FLOATER_COLOURS = { hit: '#a3221a', critical: '#7a0c05', injury: '#6b2c91', block: '#5e4416', dodge: '#245a8c', miss: '#555', defeat: '#000' };
 
 function drawFloater(ctx, floater, x, y) {
   ctx.save();
   ctx.globalAlpha = 1 - floater.age;
   ctx.fillStyle = FLOATER_COLOURS[floater.kind] ?? '#333';
-  ctx.font = floater.kind === 'hit' || floater.kind === 'defeat' ? 'bold 15px sans-serif' : 'bold 12px sans-serif';
+  ctx.font = ['hit', 'critical', 'injury', 'defeat'].includes(floater.kind) ? 'bold 15px sans-serif' : 'bold 12px sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(floater.text, x, y - 80 - (floater.lift ?? 0) - floater.age * 24);
   ctx.restore();

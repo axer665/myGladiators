@@ -84,14 +84,6 @@ export function registrationStatus(data) {
   return { tone: 'info', text: `Playing in tournament group ${tournament?.groupNumber ?? ''}.` };
 }
 
-/**
- * Difference between the server clock and this device's clock, measured when the screen arrived, so the page can
- * show a ticking server time even if the device clock is wrong.
- */
-export function serverClockOffset(serverTime, receivedAt = Date.now()) {
-  const server = Date.parse(serverTime);
-  return Number.isNaN(server) ? 0 : server - receivedAt;
-}
 
 /**
  * Milliseconds until the screen should be reloaded: the next stage change plus a grace period for the scheduler.
@@ -115,3 +107,5 @@ export function cycleInProgress(cycle) {
   }
   return cycle.stage !== 'finished' && cycle.tournaments > 0;
 }
+
+export { serverClockOffset } from '../shared/serverClock.js';

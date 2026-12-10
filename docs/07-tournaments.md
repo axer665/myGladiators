@@ -64,7 +64,7 @@ final = the two semifinal winners. Seeds come from registration order (no rankin
 - In each preparation window an advancing player chooses one of its 4 registered gladiators and a strategy and
   confirms. The choice is final once confirmed. The same gladiator may fight every round.
 - Health carries over between rounds (natural recovery of 10/hour keeps running, D-39). Energy is full at the start
-  of every match (D-32). Injuries do not exist yet (C-9), so the roster always shows "none".
+  of every match (D-32). Injuries from earlier rounds stay and lower maximum health (D-63); the roster lists them.
 - No confirmation by the deadline: the server picks the gladiator with the most current health (ties: earlier roster
   position) with the Balanced strategy, and marks the selection `automatic`.
 - A confirmed gladiator who can no longer fight (health 0) is replaced by the automatic pick.

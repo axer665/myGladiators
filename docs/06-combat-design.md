@@ -9,7 +9,8 @@ Rules marked **[A]** were approved by the project owner on 2026-12-08 and 2026-1
 
 - Formats: **1x1 and 2x2** [A]. One engine runs teams of any equal size up to 5 (`arena.max_team_size`); 3x3–5x5
   run in tests only and are not offered in the arena yet (§2.2, D-49 – D-53).
-- No injuries yet [A]: fights reduce current health only. Injuries arrive together with the healer.
+- Injuries (D-61 – D-63): only landed heavy attacks (critical hits) may injure; injuries lower maximum health after
+  the battle and are treated by the doctor. Details in `08-injuries-and-doctor.md`.
 - Gladiators fight with their **standard class kit** [A] (§5). Forge equipment will improve on it later.
 
 ## 2. Time and space
@@ -187,7 +188,8 @@ version: `slot`, `target`, `protect`, `intercepted` and the `protect` intent are
 | `observe` | `f`, `until` — the fighter stands and watches until that tick (or until it acts) |
 | `windup` | `f`, `target`, `attack` (normal, heavy, kick, counter, second_strike, shield_bash, spear, net), `weapon`, `ticks` |
 | `projectile` | `f`, `target`, `kind` (spear, net), `from` x, `to` x, `ticks` |
-| `hit` | `f`, `target`, `attack`, `damage`, `health` (target's health after) |
+| `hit` | `f`, `target`, `attack`, `damage`, `health` (target's health after), `critical: true` on a landed heavy attack (D-61) |
+| `injury` | `f` (injured), `by`, `part` (head/torso/arm/leg), `injury` (type), `name`, `penalty` (max health lost after the battle) — right after the critical `hit` (D-62) |
 | `blocked` | `f`, `target`, `attack`, `by` (shield, parry, stance) |
 | `dodged` / `missed` | `f`, `target`, `attack` |
 | `knockback` | `f` (pushed fighter), `from` x, `to` x, `cause` (hit, block, heavy_block, stance, kick, shield_bash). Instant on the server; the client slides it over 2 ticks |

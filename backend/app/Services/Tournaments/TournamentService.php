@@ -26,6 +26,8 @@ use App\Repositories\GladiatorRepository;
 use App\Repositories\LedgerRepository;
 use App\Repositories\SchoolRepository;
 use App\Repositories\TournamentRepository;
+use App\Repositories\InjuryRepository;
+use App\Services\Gladiators\BattleAftermath;
 use DateTimeImmutable;
 use PDOException;
 use Random\Randomizer;
@@ -62,6 +64,8 @@ final class TournamentService
         private readonly int $rosterSize,
         private readonly array $rewards,
         private readonly Strategy $automaticStrategy,
+        private readonly BattleAftermath $aftermath,
+        private readonly InjuryRepository $injuries,
     ) {
     }
 
@@ -414,8 +418,9 @@ final class TournamentService
                 'health_before' => $g->currentHealth,
                 'health_after' => $healthAfter[$g->id],
             ]);
-            $this->gladiators->updateHealth($g->id, $healthAfter[$g->id], $now);
         }
+        // Injuries, lower maximum health and capped current health (D-63).
+        $this->aftermath->apply($result, $battleId, [$fighters[0]['gladiator'], $fighters[1]['gladiator']], $now);
 
         $decision = MatchDecision::fromBattle(
             $result->winnerSide,
@@ -491,7 +496,11 @@ final class TournamentService
         foreach ($this->tournaments->roster($registrationId) as $member) {
             $gladiator = $this->gladiators->findActive($school->id, $member['gladiator_id']);
             if ($gladiator !== null) {
-                $data['roster'][] = ['gladiator' => $gladiator->recoveredAt($this->recovery, $now), 'locked' => $member['locked']];
+                $data['roster'][] = [
+                    'gladiator' => $gladiator->recoveredAt($this->recovery, $now),
+                    'locked' => $member['locked'],
+                    'injuries' => $this->injuries->activeFor($gladiator->id),
+                ];
             }
         }
         if ($registration['tournament_id'] !== null) {

@@ -13,7 +13,7 @@ use DateTimeImmutable;
 final class GladiatorRepository
 {
     private const string COLUMNS = 'id, school_id, name, class, strength, agility, accuracy, endurance,
-        base_max_health, current_health, status, acquired_at, health_updated_at';
+        base_max_health, current_health, status, acquired_at, health_updated_at, injury_penalty';
 
     public function __construct(private readonly Database $db)
     {
@@ -98,6 +98,18 @@ final class GladiatorRepository
         $this->db->execute(
             'UPDATE gladiators SET current_health = ?, health_updated_at = ? WHERE id = ?',
             [$health, $at->format(DATE_ATOM), $id],
+        );
+    }
+
+    /**
+     * Stores current health and the active injury penalty together (one statement, so the health check against
+     * base - penalty always holds). Natural recovery continues from $at.
+     */
+    public function updateHealthAndPenalty(int $id, int $health, int $injuryPenalty, DateTimeImmutable $at): void
+    {
+        $this->db->execute(
+            'UPDATE gladiators SET current_health = ?, injury_penalty = ?, health_updated_at = ? WHERE id = ?',
+            [$health, $injuryPenalty, $at->format(DATE_ATOM), $id],
         );
     }
 }

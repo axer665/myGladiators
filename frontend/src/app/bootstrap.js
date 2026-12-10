@@ -35,6 +35,8 @@ import { ArenaPage } from '../pages/arenaPage.js';
 import { ArenaRequestPage } from '../pages/arenaRequestPage.js';
 import { BattlePage } from '../pages/battlePage.js';
 import { TournamentPage } from '../pages/tournamentPage.js';
+import { DoctorPage } from '../pages/doctorPage.js';
+import { createDoctorFormStore, createDoctorStore, loadDoctor } from '../features/doctor/doctorStore.js';
 import { NotFoundPage } from '../pages/notFoundPage.js';
 
 const container = document.getElementById('app');
@@ -55,6 +57,9 @@ const arenaForm = createArenaFormStore();
 const tournaments = createTournamentStore();
 const tournamentForm = createTournamentFormStore();
 // Server time shown on the tournament page: the device clock corrected by the offset measured on each load.
+const doctor = createDoctorStore();
+const doctorForm = createDoctorFormStore();
+const doctorAction = createArenaActionStore();
 const serverClock = createStore({ now: null }, { ticked: (_state, now) => ({ now }) });
 const replay = createStore(
   { tick: 0, playing: false, speed: 1, error: null },
@@ -83,6 +88,7 @@ const reload = {
   request: () => loadRequest(arenaRequest, http, route.getState().params.id, { force: true }),
   battle: () => loadBattle(battle, http, route.getState().params.id, { force: true }),
   tournaments: () => loadTournaments(tournaments, http, { force: true }),
+  doctor: () => loadDoctor(doctor, http, { force: true }),
 };
 
 async function onBuy(offerId) {
@@ -193,6 +199,18 @@ function onSelectTournament(choice) {
   return runTournamentAction('select', () => http.post('/api/tournaments/selection', choice));
 }
 
+// The doctor answers a treatment with the refreshed screen.
+async function onTreat(injuryId) {
+  const { ok, result } = await runArenaAction(doctorAction, 'treat', () => http.post('/api/doctor/treatments', { injuryId }));
+  if (ok) {
+    doctorForm.actions.injuryChosen(null);
+    doctor.actions.loaded(result);
+    reload.roster();
+  } else {
+    reload.doctor();
+  }
+}
+
 function currentPage() {
   const { name, params } = route.getState();
   switch (name) {
@@ -226,6 +244,17 @@ function currentPage() {
         onChooseFormat: arenaForm.actions.formatChosen,
         onCreate,
         onJoin,
+      });
+    case 'doctor':
+      return DoctorPage({
+        doctorState: doctor.getState(),
+        formState: doctorForm.getState(),
+        actionState: doctorAction.getState(),
+        serverNow: serverClock.getState().now,
+        onRetry: reload.doctor,
+        onChooseGladiator: doctorForm.actions.gladiatorChosen,
+        onChooseInjury: doctorForm.actions.injuryChosen,
+        onTreat,
       });
     case 'tournaments':
       return TournamentPage({
@@ -348,7 +377,7 @@ function scheduleRender() {
 
 for (const store of [
   session, school, roster, release, trader, purchase, route,
-  arena, arenaRequest, battle, arenaAction, arenaForm, replay, tournaments, tournamentForm, serverClock,
+  arena, arenaRequest, battle, arenaAction, arenaForm, replay, tournaments, tournamentForm, serverClock, doctor, doctorForm, doctorAction,
 ]) {
   store.subscribe(scheduleRender);
 }
@@ -366,8 +395,15 @@ function scheduleBatchRefresh() {
 }
 trader.select((state) => state.data, scheduleBatchRefresh);
 
-// The server clock ticks every second while the tournament page is open. Its offset to the device clock is measured
-// once, from the first tournament screen; after that the page counts on its own, without asking the server again.
+// The server clock ticks every second while the tournament or doctor page is open. Its offset to the device clock is
+// measured once, from the first such screen; after that the pages count on their own, without asking the server again.
+const CLOCK_PAGES = new Set(['tournaments', 'doctor']);
+function measureClock(data) {
+  if (data?.serverTime && clockOffset === null) {
+    clockOffset = serverClockOffset(data.serverTime);
+    tickServerClock();
+  }
+}
 let clockOffset = null;
 let clockTimer = null;
 function serverNow() {
@@ -378,7 +414,7 @@ function tickServerClock() {
 }
 function scheduleServerClock() {
   clearInterval(clockTimer);
-  if (route.getState().name !== 'tournaments') {
+  if (!CLOCK_PAGES.has(route.getState().name)) {
     return;
   }
   tickServerClock();
@@ -398,11 +434,24 @@ function scheduleStageRefresh() {
   stageRefreshTimer = setTimeout(() => reload.tournaments(), Math.min(delay, 2 ** 31 - 1));
 }
 tournaments.select((state) => state.data, (data) => {
-  if (data?.serverTime && clockOffset === null) {
-    clockOffset = serverClockOffset(data.serverTime);
-    tickServerClock();
-  }
+  measureClock(data);
   scheduleStageRefresh();
+});
+
+// The doctor screen is reloaded once when the next used procedure is ready again (one hour after use, D-64).
+let procedureRefreshTimer = null;
+function scheduleProcedureRefresh() {
+  clearTimeout(procedureRefreshTimer);
+  const nextAt = doctor.getState().data?.procedures.nextAt;
+  if (route.getState().name !== 'doctor' || !nextAt) {
+    return;
+  }
+  const delay = Math.max(1000, Date.parse(nextAt) - (serverNow() ?? Date.now()) + 1000);
+  procedureRefreshTimer = setTimeout(() => reload.doctor(), Math.min(delay, 2 ** 31 - 1));
+}
+doctor.select((state) => state.data, (data) => {
+  measureClock(data);
+  scheduleProcedureRefresh();
 });
 
 // The other player's moves (joining, lineups, ready) are picked up by polling while an arena page is open.
@@ -454,6 +503,8 @@ const router = createRouter({
     scheduleArenaPoll();
     scheduleServerClock();
     scheduleStageRefresh();
+    scheduleProcedureRefresh();
+    doctorAction.actions.cleared();
 
     switch (match.name) {
       case 'school':
@@ -475,6 +526,9 @@ const router = createRouter({
         break;
       case 'tournaments':
         reload.tournaments();
+        break;
+      case 'doctor':
+        reload.doctor();
         break;
       case 'arenaRequest':
         reload.request();

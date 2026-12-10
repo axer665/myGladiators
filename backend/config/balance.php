@@ -84,6 +84,13 @@ return [
 
     // D-32 … D-38: combat. See docs/06-combat-design.md. Energy values are in tenths (80 = 8.0 energy),
     // chances in percent, times in ticks of 100 ms, distances in arena units.
+    // D-64: the doctor (building type `healer`). One procedure treats one injury; each used procedure comes back
+    // exactly `regeneration_minutes` after it was used (owner's requirements).
+    'doctor' => [
+        'procedures_by_level' => [1 => 1, 2 => 2, 3 => 3, 4 => 4, 5 => 5, 6 => 6, 7 => 7, 8 => 8, 9 => 9, 10 => 10],
+        'regeneration_minutes' => 60,
+    ],
+
     'combat' => [
         'time_limit_ticks' => 1800,
         'arena' => [
@@ -202,6 +209,44 @@ return [
             'hoplomachus' => ['weapon' => ['dagger', 45, 7], 'shield' => null, 'armour' => 10, 'spears' => 2],
             'retiarius' => ['weapon' => ['trident', 90, 11], 'close_weapon' => ['dagger', 45, 7], 'close_below' => 50, 'shield' => null, 'armour' => 5, 'net' => true],
             'provocator' => ['weapon' => ['sword', 60, 10], 'shield' => 12, 'armour' => 20],
+        ],
+        // D-61 … D-63: critical hits and injuries. A critical (strong) hit is a heavy attack that lands and deals
+        // damage; only critical hits may injure. Injury rolls use their own random stream derived from the battle
+        // seed, so the fight itself (every other event) is exactly what it would be without injuries.
+        //
+        // BALANCE PARAMETERS — all values below are PROVISIONAL placeholders, not approved final numbers.
+        'injuries' => [
+            // Injury chance per landed critical hit, in per mille (‰): base + per_damage × damage dealt, at most max.
+            // The defender's protection of the body part hit then lowers it by that many percent.
+            'chance' => ['base' => 40, 'per_damage' => 5, 'max' => 300],
+            // Where a critical hit lands (relative weights) and which injury that part receives.
+            'body_parts' => [
+                'head' => ['weight' => 10, 'injury' => 'concussion'],
+                'torso' => ['weight' => 35, 'injury' => 'broken_ribs'],
+                'arm' => ['weight' => 30, 'injury' => 'arm_wound'],
+                'leg' => ['weight' => 25, 'injury' => 'leg_wound'],
+            ],
+            // Injury types. penalty = maximum health lost until a doctor treats it. No other effects (none are
+            // specified); `effects` is left for later rules (e.g. attack or movement penalties).
+            'types' => [
+                'concussion' => ['name' => 'Concussion', 'description' => 'A heavy blow to the head.', 'penalty' => 10],
+                'broken_ribs' => ['name' => 'Broken ribs', 'description' => 'Cracked ribs from a heavy blow to the body.', 'penalty' => 15],
+                'arm_wound' => ['name' => 'Arm wound', 'description' => 'A deep cut to the arm.', 'penalty' => 10],
+                'leg_wound' => ['name' => 'Leg wound', 'description' => 'A deep cut to the leg.', 'penalty' => 15],
+            ],
+            // Protection per body part and class, in percent: how much the standard kit lowers the injury chance
+            // there (helmet, arm guard, greaves, chest plate). Replaced by equipment when the forge exists.
+            'protection' => [
+                'murmillo' => ['head' => 60, 'torso' => 0, 'arm' => 40, 'leg' => 30],
+                'secutor' => ['head' => 70, 'torso' => 0, 'arm' => 40, 'leg' => 30],
+                'dimachaerus' => ['head' => 40, 'torso' => 0, 'arm' => 20, 'leg' => 20],
+                'thraex' => ['head' => 60, 'torso' => 0, 'arm' => 40, 'leg' => 50],
+                'hoplomachus' => ['head' => 60, 'torso' => 0, 'arm' => 40, 'leg' => 50],
+                'retiarius' => ['head' => 0, 'torso' => 0, 'arm' => 40, 'leg' => 0],
+                'provocator' => ['head' => 60, 'torso' => 40, 'arm' => 40, 'leg' => 30],
+            ],
+            // Injuries never take maximum health below this percent of the base (the excess penalty is dropped).
+            'min_max_health_percent' => 25,
         ],
         // D-34: the three strategy presets. Percentages; rest thresholds are percent of maximum energy.
         'strategies' => [
