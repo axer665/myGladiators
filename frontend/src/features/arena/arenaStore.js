@@ -90,27 +90,26 @@ export async function runArenaAction(actionStore, name, perform) {
 
 /**
  * Form state of the arena pages (controlled inputs).
+ *  - createFormat: format chosen in the "new request" form (null = not touched yet: the first format);
  *  - createClasses: classes ticked in the "new request" form (null = not touched yet: all allowed);
- *  - lineup: the draft lineup for one request, until saved.
+ *  - lineup: unsaved changes to one request's lineup, by slot ({ gladiatorId?, strategy? } each).
  */
 export function createArenaFormStore() {
   return createStore(
-    { createClasses: null, lineup: { requestId: null, gladiatorId: null, strategy: null } },
+    { createFormat: null, createClasses: null, lineup: { requestId: null, slots: {} } },
     {
+      formatChosen: (state, format) => ({ createFormat: format }),
       classToggled: (state, classId, allClassIds) => {
         const current = state.createClasses ?? allClassIds;
         const next = current.includes(classId) ? current.filter((id) => id !== classId) : [...current, classId];
         return { createClasses: allClassIds.filter((id) => next.includes(id)) };
       },
-      createReset: () => ({ createClasses: null }),
-      lineupChanged: (state, requestId, changes) => ({
-        lineup: {
-          ...(state.lineup.requestId === requestId ? state.lineup : { gladiatorId: null, strategy: null }),
-          requestId,
-          ...changes,
-        },
-      }),
-      lineupReset: () => ({ lineup: { requestId: null, gladiatorId: null, strategy: null } }),
+      createReset: () => ({ createFormat: null, createClasses: null }),
+      lineupChanged: (state, requestId, slot, changes) => {
+        const slots = state.lineup.requestId === requestId ? state.lineup.slots : {};
+        return { lineup: { requestId, slots: { ...slots, [slot]: { ...slots[slot], ...changes } } } };
+      },
+      lineupReset: () => ({ lineup: { requestId: null, slots: {} } }),
     },
   );
 }
@@ -122,16 +121,26 @@ export function eligibleGladiators(roster, request) {
 }
 
 /**
- * The lineup shown in the form: the unsaved draft, else the saved lineup, else sensible defaults.
+ * The lineup shown in the form, one entry per slot (request.teamSize): the unsaved draft, else the saved lineup,
+ * else sensible defaults (different eligible gladiators in roster order, Balanced).
+ *
+ * @returns {Array<{ gladiatorId: number|null, strategy: string }>}
  */
 export function lineupDraft(form, request, eligible) {
   const mine = request.sides.find((side) => side.mine);
-  const saved = mine?.lineup ?? null;
-  const draft = form.lineup.requestId === String(request.id) ? form.lineup : { gladiatorId: null, strategy: null };
-  return {
-    gladiatorId: draft.gladiatorId ?? saved?.gladiator.id ?? eligible[0]?.id ?? null,
-    strategy: draft.strategy ?? saved?.strategy?.id ?? 'balanced',
-  };
+  const saved = mine?.lineup ?? [];
+  const draft = form.lineup.requestId === String(request.id) ? form.lineup.slots : {};
+  return Array.from({ length: request.teamSize ?? 1 }, (_, slot) => ({
+    gladiatorId: draft[slot]?.gladiatorId ?? saved[slot]?.gladiator.id ?? eligible[slot]?.id ?? null,
+    strategy: draft[slot]?.strategy ?? saved[slot]?.strategy?.id ?? 'balanced',
+  }));
+}
+
+/** Whether the draft equals the saved lineup. */
+export function lineupSaved(draft, request) {
+  const saved = request.sides.find((side) => side.mine)?.lineup;
+  return Boolean(saved) && saved.length === draft.length
+    && draft.every((member, slot) => saved[slot].gladiator.id === member.gladiatorId && saved[slot].strategy?.id === member.strategy);
 }
 
 /** Human description of a request's state for the viewer. */
@@ -146,11 +155,12 @@ export function requestStatusText(request) {
     return 'Waiting for an opponent';
   }
   const [mine, theirs] = request.role === 'joiner' ? [request.sides[1], request.sides[0]] : [request.sides[0], request.sides[1]];
+  const plural = (request.teamSize ?? 1) > 1;
   if (!mine.lineup) {
-    return 'Choose your gladiator';
+    return plural ? 'Choose your gladiators' : 'Choose your gladiator';
   }
   if (!theirs.lineup) {
-    return 'Waiting for the opponent’s gladiator';
+    return plural ? 'Waiting for the opponent’s lineup' : 'Waiting for the opponent’s gladiator';
   }
   if (!mine.ready) {
     return 'Confirm when ready';

@@ -168,3 +168,106 @@ test('the player advances with animation frames, seeks, and stops at the end', (
   frames.shift()(clock + 100);
   assert.equal(states.length, count, 'a destroyed player reports nothing');
 });
+
+// Server positions after every tick of the same battle (BattleSimulator::withTrace), written next to the log.
+const trace = JSON.parse(readFileSync(new URL('./fixtures/battle-trace.json', import.meta.url), 'utf8'));
+
+test('the replay puts both fighters where the server had them on every tick', () => {
+  const replay = createReplay(log);
+  const sliding = (f, t) => eventsOf('knockback').some((k) => k.f === f && t >= k.t && t < k.t + 2);
+  let compared = 0;
+  trace.forEach((positions, t) => {
+    const frame = replay.frameAt(t);
+    positions.forEach(([x, y], f) => {
+      // The client interpolates with fractions, the server with integer division; knockback is instant on
+      // the server and a 2-tick slide on screen.
+      if (!sliding(f, t)) {
+        assert.ok(Math.abs(frame.fighters[f].x - x) < 1, `tick ${t} fighter ${f} x ${frame.fighters[f].x} != ${x}`);
+        compared += 1;
+      }
+      assert.ok(Math.abs(frame.fighters[f].y - y) < 1, `tick ${t} fighter ${f} y ${frame.fighters[f].y} != ${y}`);
+    });
+  });
+  assert.ok(compared > trace.length * 1.8);
+});
+
+test('knockback slides the fighter to the logged spot, away from the opponent', () => {
+  const replay = createReplay(log);
+  const causes = new Set();
+  for (const k of eventsOf('knockback')) {
+    causes.add(k.cause);
+    const after = replay.frameAt(k.t + 2).fighters;
+    const pushed = after[k.f];
+    const other = after[1 - k.f];
+    if (!eventsOf('move').some((m) => m.f === k.f && m.t >= k.t && m.t <= k.t + 2)) {
+      assert.equal(pushed.x, k.to);
+    }
+    assert.ok(Math.abs(k.to - other.x) > Math.abs(k.from - other.x) - 12);
+  }
+  assert.ok(causes.has('hit') && causes.has('block'), 'the fixture has light knockback from hits and blocks');
+});
+
+test('pauses, retreats and light pushes appear in the log and feed sensibly', () => {
+  assert.ok(eventsOf('observe').length > 0);
+  assert.ok(eventsOf('move').some((m) => m.intent === 'retreat'));
+  const names = log.fighters;
+  const observe = eventsOf('observe')[0];
+  assert.match(describeEvent(observe, names), /pauses to watch/);
+  assert.equal(describeEvent({ t: 1, type: 'knockback', f: 0, from: 300, to: 288, cause: 'hit' }, names), null);
+  assert.equal(describeEvent({ t: 1, type: 'knockback', f: 0, from: 300, to: 230, cause: 'kick' }, names), 'Aulus is pushed back.');
+  // An observing fighter stands still in the replay until the pause ends or it acts.
+  const replay = createReplay(log);
+  const firstX = replay.frameAt(observe.t + 1).fighters[observe.f].x;
+  const nextAction = log.events.find((e) => e.f === observe.f && e.t > observe.t && ['move', 'windup', 'knockback'].includes(e.type));
+  const until = Math.min(observe.until, nextAction ? nextAction.t : observe.until);
+  for (let t = observe.t + 1; t <= until; t += 1) {
+    assert.equal(replay.frameAt(t).fighters[observe.f].x, firstX);
+  }
+});
+
+// A 2v2 battle (Secutor + Dimachaerus against Retiarius + Hoplomachus) with a shield interception.
+const teamLog = JSON.parse(readFileSync(new URL('./fixtures/team-battle-log.json', import.meta.url), 'utf8'));
+const teamTrace = JSON.parse(readFileSync(new URL('./fixtures/team-battle-trace.json', import.meta.url), 'utf8'));
+
+test('2v2: the replay puts all four fighters where the server had them on every tick', () => {
+  const replay = createReplay(teamLog);
+  assert.equal(replay.frameAt(0).fighters.length, 4);
+  const sliding = (f, t) => teamLog.events.some((k) => k.type === 'knockback' && k.f === f && t >= k.t && t < k.t + 2);
+  let compared = 0;
+  teamTrace.forEach((positions, t) => {
+    const frame = replay.frameAt(t);
+    positions.forEach(([x, y], f) => {
+      if (!sliding(f, t)) {
+        assert.ok(Math.abs(frame.fighters[f].x - x) < 1, `tick ${t} fighter ${f} x ${frame.fighters[f].x} != ${x}`);
+        compared += 1;
+      }
+      assert.ok(Math.abs(frame.fighters[f].y - y) < 1, `tick ${t} fighter ${f} y ${frame.fighters[f].y} != ${y}`);
+    });
+  });
+  assert.ok(compared > teamTrace.length * 3.6);
+});
+
+test('2v2: fighters face their own target, cover shows, and every frame can be drawn', () => {
+  const replay = createReplay(teamLog);
+  for (const event of teamLog.events.filter((e) => e.type === 'windup')) {
+    const frame = replay.frameAt(event.t + 1);
+    const self = frame.fighters[event.f];
+    const target = frame.fighters[event.target];
+    if (target.x !== self.x) {
+      assert.equal(self.facing, Math.sign(target.x - self.x), `tick ${event.t}: ${self.name} faces ${target.name}`);
+    }
+  }
+  const protect = teamLog.events.find((e) => e.type === 'protect');
+  assert.equal(replay.frameAt(protect.t + 1).fighters[protect.f].covering, protect.ally);
+  const intercepted = teamLog.events.find((e) => e.type === 'intercepted');
+  const names = teamLog.fighters.map((f) => f.name);
+  const line = describeEvent(intercepted, teamLog.fighters);
+  assert.ok(line.startsWith(`${names[intercepted.f]} steps in front of ${names[intercepted.ally]} and takes ${names[intercepted.attacker]}'s `), line);
+  assert.equal(describeEvent(teamLog.events.find((e) => e.type === 'target'), teamLog.fighters), null);
+
+  const { ctx, calls } = recordingContext();
+  for (let tick = 0; tick <= replay.duration; tick += 1) {
+    drawFrame(ctx, replay.frameAt(tick), { arenaWidth: teamLog.arena.width, labels: names });
+  }
+  assert.ok(calls.includes('fillText'));
+});

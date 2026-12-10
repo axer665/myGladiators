@@ -25,6 +25,9 @@ final class Fighter
     public int $attackBusyUntil = 0;
     /** Id of the attack this fighter is winding up; 0 = none. Changing it cancels the attack. */
     public int $pendingAttack = 0;
+    /** Reach and resolution tick of the melee attack being wound up. */
+    public int $pendingReach = 0;
+    public int $pendingResolveAt = 0;
     public int $offBalanceUntil = 0;
     public int $immobilizedUntil = 0;
     public bool $resting = false;
@@ -34,6 +37,20 @@ final class Fighter
     public int $spears;
     public bool $hasNet;
     public bool $defeated = false;
+    /** Small personal offset from the opponent's depth that this fighter aims for. */
+    public int $depthOffset = 0;
+    /** Current movement intent: approach, observe, retreat, or null (pick a new one). */
+    public ?string $intent = null;
+    public int $intentUntil = 0;
+    public ?string $lastIntent = null;
+    public int $retreatCooldownUntil = 0;
+    /** Index of the enemy this fighter currently goes after (D-49); null before the first decision. */
+    public ?int $target = null;
+    /** Shield cover in progress (D-51): threat id, ally index, cover spot. */
+    public ?array $covering = null;
+    public int $coverCooldownUntil = 0;
+    /** @var array<int, true> ids of threats this fighter has already decided about */
+    public array $consideredThreats = [];
 
     /**
      * @param array<string, mixed> $kit
@@ -47,6 +64,8 @@ final class Fighter
         public readonly int $maxEnergy,
         int $x,
         int $y,
+        /** Position in the team's lineup (0 = first). */
+        public readonly int $slot = 0,
     ) {
         $this->health = $setup->health;
         $this->energy = $maxEnergy;
@@ -84,6 +103,12 @@ final class Fighter
         $this->fromX = $this->toX = $x;
         $this->fromY = $this->toY = $y;
         $this->moveStart = $this->moveEnd = $tick;
+    }
+
+    /** Team = side (0 or 1). */
+    public function team(): int
+    {
+        return $this->setup->side;
     }
 
     public function isAttacking(): bool

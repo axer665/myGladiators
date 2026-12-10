@@ -38,9 +38,9 @@ final class ArenaApiTest extends ApiTestCase
     /**
      * @param list<string> $classes
      */
-    private function createRequest(Browser $player, array $classes = self::ALL): int
+    private function createRequest(Browser $player, array $classes = self::ALL, string $format = '1x1'): int
     {
-        $response = $player->postJson('/api/arena/requests', ['format' => '1x1', 'allowedClasses' => $classes]);
+        $response = $player->postJson('/api/arena/requests', ['format' => $format, 'allowedClasses' => $classes]);
         self::assertSame(201, $response->status(), $response->body());
 
         return $response->decodedJson()['data']['id'];
@@ -85,8 +85,8 @@ final class ArenaApiTest extends ApiTestCase
     public function testOverviewListsFormatsStrategiesAndRewards(): void
     {
         $data = $this->data($this->alice, '/api/arena');
-        self::assertSame(['1x1'], $data['formats']);
-        self::assertSame(['2x2'], $data['upcomingFormats']);
+        self::assertSame(['1x1', '2x2'], $data['formats']);
+        self::assertSame([], $data['upcomingFormats']);
         self::assertSame(['aggressive', 'balanced', 'defensive'], array_column($data['strategies'], 'id'));
         self::assertSame(self::ALL, array_column($data['classes'], 'id'));
         self::assertSame(['win' => 150, 'draw' => 50, 'loss' => 0], $data['rewards']);
@@ -98,7 +98,7 @@ final class ArenaApiTest extends ApiTestCase
     public function testCreateValidatesFormatAndClasses(): void
     {
         foreach ([
-            ['format' => '2x2', 'allowedClasses' => ['thraex']],
+            ['format' => '3x3', 'allowedClasses' => ['thraex']],
             ['format' => '1x1', 'allowedClasses' => []],
             ['format' => '1x1', 'allowedClasses' => ['gladiator']],
             ['format' => '1x1'],
@@ -153,8 +153,8 @@ final class ArenaApiTest extends ApiTestCase
         self::assertSame(422, $this->alice->postJson("/api/arena/requests/{$request}/lineup", ['gladiatorId' => (string) $secutor, 'strategy' => 'balanced'])->status());
 
         $view = $this->ok($this->alice, "/api/arena/requests/{$request}/lineup", ['gladiatorId' => $secutor, 'strategy' => 'balanced']);
-        self::assertSame($secutor, $view['sides'][0]['lineup']['gladiator']['id']);
-        self::assertSame('balanced', $view['sides'][0]['lineup']['strategy']['id']);
+        self::assertSame($secutor, $view['sides'][0]['lineup'][0]['gladiator']['id']);
+        self::assertSame('balanced', $view['sides'][0]['lineup'][0]['strategy']['id']);
 
         // A gladiator stands in one open request at a time.
         $other = $this->createRequest($this->bob, ['secutor']);
@@ -171,12 +171,12 @@ final class ArenaApiTest extends ApiTestCase
 
         $opponent = $view['sides'][0];
         self::assertFalse($opponent['mine']);
-        self::assertSame('Aulus', $opponent['lineup']['gladiator']['name']);
-        self::assertSame('murmillo', $opponent['lineup']['gladiator']['class']['id']);
-        self::assertSame(['current' => 100, 'max' => 100], $opponent['lineup']['gladiator']['health']);
-        self::assertNull($opponent['lineup']['strategy']);
-        self::assertArrayNotHasKey('traits', $opponent['lineup']['gladiator']);
-        self::assertSame('aggressive', $view['sides'][1]['lineup']['strategy']['id']);
+        self::assertSame('Aulus', $opponent['lineup'][0]['gladiator']['name']);
+        self::assertSame('murmillo', $opponent['lineup'][0]['gladiator']['class']['id']);
+        self::assertSame(['current' => 100, 'max' => 100], $opponent['lineup'][0]['gladiator']['health']);
+        self::assertNull($opponent['lineup'][0]['strategy']);
+        self::assertArrayNotHasKey('traits', $opponent['lineup'][0]['gladiator']);
+        self::assertSame('aggressive', $view['sides'][1]['lineup'][0]['strategy']['id']);
         self::assertStringNotContainsString('"strength":61', json_encode($view));
     }
 
@@ -225,8 +225,8 @@ final class ArenaApiTest extends ApiTestCase
 
         self::assertSame(0, $battle['viewerSide']);
         self::assertSame(['Alice', 'Bob'], array_column($battle['sides'], 'school'));
-        self::assertSame('defensive', $battle['sides'][0]['strategy']['id']);
-        self::assertNull($battle['sides'][1]['strategy']);
+        self::assertSame('defensive', $battle['sides'][0]['fighters'][0]['strategy']['id']);
+        self::assertNull($battle['sides'][1]['fighters'][0]['strategy']);
         self::assertSame(1, $battle['log']['schemaVersion']);
         self::assertSame('end', $battle['log']['events'][array_key_last($battle['log']['events'])]['type']);
         $json = json_encode($battle);
@@ -240,9 +240,9 @@ final class ArenaApiTest extends ApiTestCase
             $expected = $battle['outcome'] === 'draw' ? 'draw' : ($battle['winnerSide'] === $side['side'] ? 'win' : 'loss');
             self::assertSame($expected, $side['result']);
             self::assertSame($rewards[$expected], $side['reward']);
-            self::assertSame(100, $side['health']['before']);
+            self::assertSame(100, $side['fighters'][0]['health']['before']);
         }
-        $healthAfter = array_column(array_column($battle['sides'], 'health'), 'after');
+        $healthAfter = array_map(static fn (array $side): int => $side['fighters'][0]['health']['after'], $battle['sides']);
         self::assertSame($healthAfter[0], (int) $this->db->fetchValue('SELECT current_health FROM gladiators WHERE id = ?', [$aliceGladiator]));
         self::assertSame($healthAfter[1], (int) $this->db->fetchValue('SELECT current_health FROM gladiators WHERE id = ?', [$bobGladiator]));
 
@@ -277,7 +277,7 @@ final class ArenaApiTest extends ApiTestCase
 
         $battle = $this->data($this->alice, "/api/battles/{$battleId}");
         self::assertSame(1, $battle['log']['fighters'][0]['health']);
-        self::assertSame(1, $battle['sides'][0]['health']['before']);
+        self::assertSame(1, $battle['sides'][0]['fighters'][0]['health']['before']);
     }
 
     public function testJoinerLeavesAndTheRequestReopens(): void
@@ -323,5 +323,55 @@ final class ArenaApiTest extends ApiTestCase
         $guest = $this->newBrowser();
         self::assertSame(401, $guest->get('/api/arena')->status());
         self::assertSame(401, $guest->get('/api/battles/1')->status());
+    }
+
+    public function testTwoByTwoLineupsBattleAndSettlement(): void
+    {
+        $request = $this->createRequest($this->alice, self::ALL, '2x2');
+        $this->ok($this->bob, "/api/arena/requests/{$request}/join");
+        $a1 = $this->gladiator('Alice', GladiatorClass::Murmillo, name: 'Aulus');
+        $a2 = $this->gladiator('Alice', GladiatorClass::Retiarius, name: 'Albus');
+        $b1 = $this->gladiator('Bob', GladiatorClass::Secutor, name: 'Brutus');
+        $b2 = $this->gladiator('Bob', GladiatorClass::Thraex, name: 'Balbus');
+        $member = static fn (int $id, string $strategy = 'balanced'): array => ['gladiatorId' => $id, 'strategy' => $strategy];
+
+        // The lineup must have exactly two different gladiators of the school.
+        $this->assertRule('lineup_size', $this->alice, "/api/arena/requests/{$request}/lineup", ['gladiatorId' => $a1, 'strategy' => 'balanced']);
+        self::assertSame(422, $this->alice->postJson("/api/arena/requests/{$request}/lineup", ['fighters' => [$member($a1), $member($a1)]])->status());
+        self::assertSame(404, $this->alice->postJson("/api/arena/requests/{$request}/lineup", ['fighters' => [$member($a1), $member($b1)]])->status());
+        $this->assertRule('lineups_incomplete', $this->alice, "/api/arena/requests/{$request}/ready");
+
+        $view = $this->ok($this->alice, "/api/arena/requests/{$request}/lineup", ['fighters' => [$member($a1, 'defensive'), $member($a2)]]);
+        self::assertSame(2, $view['teamSize']);
+        self::assertSame(['Aulus', 'Albus'], array_map(static fn (array $m): string => $m['gladiator']['name'], $view['sides'][0]['lineup']));
+        self::assertSame('defensive', $view['sides'][0]['lineup'][0]['strategy']['id']);
+        $this->ok($this->bob, "/api/arena/requests/{$request}/lineup", ['fighters' => [$member($b1), $member($b2, 'aggressive')]]);
+        self::assertNull($this->data($this->alice, "/api/arena/requests/{$request}")['sides'][1]['lineup'][1]['strategy']);
+
+        $this->ok($this->alice, "/api/arena/requests/{$request}/ready");
+        $battleId = $this->ok($this->bob, "/api/arena/requests/{$request}/ready")['battleId'];
+        $battle = $this->data($this->alice, "/api/battles/{$battleId}");
+
+        // Four fighters in the log, two per side; each school's reward is paid once.
+        self::assertSame('2x2', $battle['format']);
+        self::assertSame([0, 1, 0, 1], array_column($battle['log']['fighters'], 'side'));
+        self::assertSame([$a1, $b1, $a2, $b2], array_column($battle['log']['fighters'], 'gladiatorId'));
+        $rewards = ['win' => 150, 'draw' => 50, 'loss' => 0];
+        foreach ($battle['sides'] as $side) {
+            self::assertCount(2, $side['fighters']);
+            self::assertSame($rewards[$side['result']], $side['reward']);
+            foreach ($side['fighters'] as $fighter) {
+                self::assertSame($fighter['health']['after'], (int) $this->db->fetchValue(
+                    'SELECT current_health FROM gladiators WHERE id = ?', [$fighter['gladiator']['id']]));
+            }
+        }
+        foreach (['Alice' => 0, 'Bob' => 1] as $name => $side) {
+            self::assertSame(1000 + $battle['sides'][$side]['reward'], (int) $this->db->fetchValue('SELECT balance FROM schools WHERE id = ?', [$this->schoolId($name)]));
+        }
+        self::assertNull($battle['sides'][1]['fighters'][0]['strategy']);
+        $history = $this->data($this->bob, '/api/arena')['battles'];
+        self::assertSame('Aulus & Albus', $history[0]['opponentGladiator']);
+        self::assertSame('Brutus & Balbus', $history[0]['gladiator']);
+        self::assertSame('2x2', $history[0]['format']);
     }
 }

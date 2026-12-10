@@ -54,7 +54,9 @@ return [
 
     // D-40: arena flow. 1x1 only for now (2x2 is shown as coming next).
     'arena' => [
-        'formats' => ['1x1'],
+        'formats' => ['1x1', '2x2'],
+        // D-53: gladiators each school enters, per format.
+        'team_sizes' => ['1x1' => 1, '2x2' => 2],
         // D-41: rewards in denarii, recorded in the ledger.
         'rewards' => ['win' => 150, 'draw' => 50, 'loss' => 0],
         // D-39: natural recovery of current health over real time (the massage room will be faster).
@@ -71,10 +73,50 @@ return [
             'start_y_min' => 20,
             'start_y_max' => 80,
             'wall_margin' => 20,
+            // D-50: a fighter's body is min_separation wide on X and body_depth deep; bodies never overlap.
             'min_separation' => 30,
+            'body_depth' => 10,
             'lane_tolerance' => 12,
+            // D-52: team battles. Later lineup slots start this much further back, each in its own depth band.
+            'max_team_size' => 5,
+            'team_start_stagger' => 25,
         ],
-        'movement' => ['step_ticks' => 3, 'speed_base' => 6, 'speed_agility_divisor' => 12, 'lane_speed' => 4],
+        'movement' => [
+            'step_ticks' => 3,
+            'speed_base' => 6,
+            'speed_agility_divisor' => 12,
+            // Depth units per tick when changing lane.
+            'lane_speed' => 6,
+            // D-46: preferred depth = opponent's depth ± a small personal offset (rolled per approach),
+            // so fighters stand almost level without being rigidly identical.
+            'depth_jitter' => 3,
+            // Differences from the preferred depth up to this size are not corrected.
+            'depth_deadband' => 2,
+            // Within this X distance, a depth gap larger than the lane tolerance is closed before advancing.
+            'depth_priority_distance' => 160,
+            'depth_min' => 5,
+            'depth_max' => 95,
+            // Backing away is slower than walking forward.
+            'retreat_speed_percent' => 70,
+        ],
+        // D-47: movement intents (approach, observe, retreat). Ranges are [min, max] ticks, rolled with the battle seed.
+        'behaviour' => [
+            'approach_ticks' => [6, 18],
+            'observe_ticks' => [5, 20],
+            'retreat_ticks' => [3, 9],
+            // Observe only when the opponent is at most this far away.
+            'observe_max_distance' => 300,
+            // Retreat only when the opponent is within the fighter's reach plus this margin.
+            'retreat_margin' => 60,
+            'retreat_cooldown_ticks' => 50,
+            // Never retreat with less free space than this behind the fighter.
+            'retreat_wall_space' => 60,
+            // If nobody has started an attack for this long, fighters only approach.
+            'engage_deadline_ticks' => 40,
+            // Retreat chance is doubled when the fighter is losing (health % this far below the opponent's) or tired.
+            'pressure_health_gap' => 15,
+            'pressure_energy_percent' => 40,
+        ],
         'energy' => [
             'max_base' => 600,
             'max_per_endurance' => 4,
@@ -90,6 +132,17 @@ return [
             'counter' => ['windup' => 2, 'recovery' => 3, 'energy' => 80, 'multiplier' => 10],
             'kick' => ['windup' => 4, 'recovery' => 3, 'energy' => 60, 'damage' => 3, 'knockback' => 70, 'off_balance_ticks' => 4],
         ],
+        // D-49: target choice. A depth unit counts as depth_weight X units; another enemy must be closer by more than
+        // switch_margin before a fighter changes target.
+        'targeting' => ['depth_weight' => 2, 'switch_margin' => 40],
+        // D-50: allies going after the same enemy from the same side spread over lanes this far apart.
+        'teams' => ['shared_lane_offset' => 6],
+        // D-51: shield cover. Shields of at least min_shield (Murmillo 20, Secutor 12) may cover an ally; after a cover
+        // ends the bearer waits cooldown_ticks before covering again. Chance per strategy: strategies.*.protect.
+        'protect' => ['min_shield' => 12, 'cooldown_ticks' => 20],
+        // D-48: light knockback from ordinary hits (normal, counter, second strike) and from successful blocks/parries
+        // of non-heavy melee attacks. A knocked-back fighter does not act for settle_ticks.
+        'light_knockback' => ['hit' => 12, 'block' => 8, 'settle_ticks' => 2],
         // Share of attacks that are kicks when the opponent is not in a stance, and against a stance.
         'kick_percent' => 10,
         'kick_vs_stance_percent' => 80,
@@ -133,9 +186,11 @@ return [
         ],
         // D-34: the three strategy presets. Percentages; rest thresholds are percent of maximum energy.
         'strategies' => [
-            'aggressive' => ['defend' => 60, 'heavy' => 40, 'rest_below' => 15, 'rest_until' => 40, 'counter' => 40, 'stance' => 20, 'wait' => 0],
-            'balanced' => ['defend' => 80, 'heavy' => 25, 'rest_below' => 25, 'rest_until' => 55, 'counter' => 25, 'stance' => 40, 'wait' => 10],
-            'defensive' => ['defend' => 95, 'heavy' => 15, 'rest_below' => 35, 'rest_until' => 70, 'counter' => 35, 'stance' => 70, 'wait' => 30],
+            // protect: chance (percent) of covering an ally when it is physically possible (D-51).
+            // observe / retreat: chance (percent) of choosing that intent when a new movement intent is picked.
+            'aggressive' => ['defend' => 60, 'heavy' => 40, 'rest_below' => 15, 'rest_until' => 40, 'counter' => 40, 'stance' => 20, 'observe' => 8, 'retreat' => 4, 'protect' => 20],
+            'balanced' => ['defend' => 80, 'heavy' => 25, 'rest_below' => 25, 'rest_until' => 55, 'counter' => 25, 'stance' => 40, 'observe' => 18, 'retreat' => 10, 'protect' => 40],
+            'defensive' => ['defend' => 95, 'heavy' => 15, 'rest_below' => 35, 'rest_until' => 70, 'counter' => 35, 'stance' => 70, 'observe' => 28, 'retreat' => 16, 'protect' => 60],
         ],
     ],
 ];

@@ -44,27 +44,28 @@ final class ArenaPresenter
         $sides = [];
         foreach ([0, 1] as $side) {
             $name = $side === 0 ? $request->creatorName : $request->joinerName;
-            $lineup = $view->lineups[$side] ?? null;
+            $lineup = $view->lineups[$side] ?? [];
             $mine = $side === $view->viewerSide;
             $sides[] = [
                 'side' => $side,
                 'school' => $name,
                 'mine' => $mine,
-                'ready' => $lineup !== null && $lineup['entry']->ready,
-                'lineup' => $lineup === null ? null : [
+                'ready' => $lineup !== [] && $lineup[0]['entry']->ready,
+                // Lineup order (slot 0 first); null until the school has chosen.
+                'lineup' => $lineup === [] ? null : array_map(fn (array $member): array => [
                     'gladiator' => $mine
-                        ? $this->gladiators->gladiator($lineup['gladiator'])
+                        ? $this->gladiators->gladiator($member['gladiator'])
                         : [
-                            'id' => $lineup['gladiator']->id,
-                            'name' => $lineup['gladiator']->name,
-                            'class' => GladiatorPresenter::gladiatorClass($lineup['gladiator']->class),
+                            'id' => $member['gladiator']->id,
+                            'name' => $member['gladiator']->name,
+                            'class' => GladiatorPresenter::gladiatorClass($member['gladiator']->class),
                             'health' => [
-                                'current' => $lineup['gladiator']->currentHealth,
-                                'max' => $lineup['gladiator']->maxHealth(),
+                                'current' => $member['gladiator']->currentHealth,
+                                'max' => $member['gladiator']->maxHealth(),
                             ],
                         ],
-                    'strategy' => $mine ? self::strategy($lineup['entry']->strategy) : null,
-                ],
+                    'strategy' => $mine ? self::strategy($member['entry']->strategy) : null,
+                ], $lineup),
             ];
         }
 
@@ -74,6 +75,7 @@ final class ArenaPresenter
                 1 => 'joiner',
                 default => 'visitor',
             },
+            'teamSize' => $view->teamSize,
             'sides' => $sides,
             'battleId' => $view->battleId,
         ];
@@ -87,6 +89,7 @@ final class ArenaPresenter
     {
         return [
             'id' => (int) $row['id'],
+            'format' => (string) $row['format'],
             'foughtAt' => (new \DateTimeImmutable((string) $row['fought_at']))->format(DATE_ATOM),
             'result' => (string) $row['result'],
             'reward' => (int) $row['reward'],
@@ -105,22 +108,29 @@ final class ArenaPresenter
         $battle = $data['battle'];
         $sides = [];
         foreach ($data['participants'] as $p) {
-            $mine = (int) $p['side'] === $data['viewerSide'];
-            $sides[] = [
-                'side' => (int) $p['side'],
+            $side = (int) $p['side'];
+            $mine = $side === $data['viewerSide'];
+            $sides[$side] ??= [
+                'side' => $side,
                 'school' => (string) $p['username'],
                 'mine' => $mine,
+                'result' => (string) $p['result'],
+                'reward' => 0,
+                'fighters' => [],
+            ];
+            $sides[$side]['reward'] += (int) $p['reward'];
+            $sides[$side]['fighters'][] = [
                 'gladiator' => [
                     'id' => (int) $p['gladiator_id'],
                     'name' => (string) $p['gladiator_name'],
                     'class' => GladiatorPresenter::gladiatorClass(GladiatorClass::from((string) $p['gladiator_class'])),
                 ],
                 'strategy' => $mine ? self::strategy(Strategy::from((string) $p['strategy'])) : null,
-                'result' => (string) $p['result'],
-                'reward' => (int) $p['reward'],
                 'health' => ['before' => (int) $p['health_before'], 'after' => (int) $p['health_after']],
             ];
         }
+        ksort($sides);
+        $sides = array_values($sides);
 
         return [
             'id' => (int) $battle['id'],

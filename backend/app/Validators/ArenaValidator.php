@@ -55,10 +55,48 @@ final readonly class ArenaValidator
     }
 
     /**
+     * A lineup: `{"fighters": [{"gladiatorId": 1, "strategy": "balanced"}, …]}` in lineup order, or the single
+     * `{"gladiatorId": 1, "strategy": "balanced"}` of a 1x1 lineup. Whether the size fits the format is checked by
+     * the arena service.
+     *
+     * @param array<string, mixed> $input
+     * @return list<array{gladiatorId: int, strategy: Strategy}>
+     */
+    public function lineup(array $input): array
+    {
+        if (!array_key_exists('fighters', $input)) {
+            return [$this->member($input)];
+        }
+        $fighters = $input['fighters'];
+        if (!is_array($fighters) || $fighters === [] || !array_is_list($fighters) || count($fighters) > 5) {
+            throw new ValidationException(['fighters' => 'Choose your gladiators.']);
+        }
+        $lineup = [];
+        $ids = [];
+        foreach ($fighters as $i => $fighter) {
+            try {
+                $member = $this->member(is_array($fighter) ? $fighter : []);
+            } catch (ValidationException $e) {
+                throw new ValidationException(array_combine(
+                    array_map(static fn (string $k): string => "fighters.{$i}.{$k}", array_keys($e->errors())),
+                    array_values($e->errors()),
+                ));
+            }
+            if (isset($ids[$member['gladiatorId']])) {
+                throw new ValidationException(["fighters.{$i}.gladiatorId" => 'Each gladiator can stand in the lineup only once.']);
+            }
+            $ids[$member['gladiatorId']] = true;
+            $lineup[] = $member;
+        }
+
+        return $lineup;
+    }
+
+    /**
      * @param array<string, mixed> $input
      * @return array{gladiatorId: int, strategy: Strategy}
      */
-    public function lineup(array $input): array
+    private function member(array $input): array
     {
         $errors = [];
         $id = $input['gladiatorId'] ?? null;

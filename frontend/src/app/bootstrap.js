@@ -92,9 +92,9 @@ async function onRelease(gladiator) {
 }
 
 // Arena actions. The server decides whether each is allowed; the page shows its answer.
-async function onCreate(allowedClasses) {
+async function onCreate(format, allowedClasses) {
   const { ok, result } = await runArenaAction(arenaAction, 'create',
-    () => http.post('/api/arena/requests', { format: '1x1', allowedClasses }));
+    () => http.post('/api/arena/requests', { format, allowedClasses }));
   if (ok) {
     arenaForm.actions.createReset();
     router.navigate(`/arena/requests/${result.id}`);
@@ -133,7 +133,7 @@ async function onCancel(requestId) {
 
 async function onSaveLineup(requestId, lineup) {
   const { ok, result } = await runArenaAction(arenaAction, 'lineup',
-    () => http.post(`/api/arena/requests/${requestId}/lineup`, lineup));
+    () => http.post(`/api/arena/requests/${requestId}/lineup`, { fighters: lineup }));
   if (ok) {
     arenaForm.actions.lineupReset();
     arenaRequest.actions.loaded(String(requestId), result);
@@ -181,6 +181,7 @@ function currentPage() {
         actionState: arenaAction.getState(),
         onRetry: reload.arena,
         onToggleClass: arenaForm.actions.classToggled,
+        onChooseFormat: arenaForm.actions.formatChosen,
         onCreate,
         onJoin,
       });
@@ -195,7 +196,7 @@ function currentPage() {
         onJoin,
         onLeave,
         onCancel,
-        onLineupChange: (id, changes) => arenaForm.actions.lineupChanged(String(id), changes),
+        onLineupChange: (id, slot, changes) => arenaForm.actions.lineupChanged(String(id), slot, changes),
         onSaveLineup,
         onReady,
       });
@@ -268,7 +269,9 @@ function syncReplayPlayer() {
     replay: replayModel,
     drawOptions: {
       arenaWidth: state.data.log.arena.width,
-      labels: state.data.sides.map((side) => `${side.gladiator.name} · ${side.school}`),
+      // One label per fighter, in log order (fighters are indexed slot by slot, side 0 first).
+      labels: state.data.log.fighters.map((fighter) =>
+        `${fighter.name} · ${state.data.sides.find((side) => side.side === fighter.side)?.school ?? ''}`),
     },
     onChange: (playerState) => replay.actions.changed(playerState),
   });

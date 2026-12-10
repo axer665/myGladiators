@@ -14,11 +14,13 @@ use App\Models\Gladiator;
 final readonly class ArenaRequestView
 {
     /**
-     * @param array<int, array{entry: ArenaEntry, gladiator: Gladiator}> $lineups keyed by side
+     * @param int $teamSize gladiators each school enters (format)
+     * @param array<int, list<array{entry: ArenaEntry, gladiator: Gladiator}>> $lineups keyed by side, in slot order
      */
     public function __construct(
         public ArenaRequest $request,
         public ?int $viewerSide,
+        public int $teamSize,
         public array $lineups,
         public ?int $battleId,
     ) {

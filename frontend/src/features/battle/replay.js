@@ -64,6 +64,9 @@ export function createReplay(log) {
       immobilizedUntil: -1,
       offBalanceUntil: -1,
       defeated: false,
+      // Team battles: the enemy this fighter goes after, and the ally it covers with its shield.
+      target: null,
+      covering: null,
     }));
   }
 
@@ -79,19 +82,20 @@ export function createReplay(log) {
     return [from[0] + (to[0] - from[0]) * progress, from[1] + (to[1] - from[1]) * progress];
   }
 
-  function addFloater(event, fighterIndex, text, kind) {
-    floaters.push({ t: event.t, f: fighterIndex, text, kind });
+  function addFloater(event, fighterIndex, text, kind, lift = 0) {
+    floaters.push({ t: event.t, f: fighterIndex, text, kind, lift });
   }
 
   function apply(event) {
     const f = event.f !== undefined ? fighters[event.f] : null;
     switch (event.type) {
       case 'move':
+        // intent (approach, retreat, press) only explains the step; the path is the same either way.
         f.move = { from: event.from, to: event.to, start: event.t, ticks: event.ticks };
         break;
       case 'windup':
         f.move = stopped(f, event.t);
-        f.action = { attack: event.attack, weapon: event.weapon, start: event.t, ticks: event.ticks };
+        f.action = { attack: event.attack, weapon: event.weapon, start: event.t, ticks: event.ticks, target: event.target };
         break;
       case 'projectile':
         f.action = null;
@@ -128,14 +132,29 @@ export function createReplay(log) {
         break;
       }
       case 'knockback': {
+        // Instant on the server; slid over a couple of ticks on screen. The pushed fighter's next move or windup
+        // comes at least two ticks later (settle time), so the slide never hides a server position for long.
         const [, y] = positionAt(f, event.t);
-        f.move = { from: [event.from, y], to: [event.to, y], start: event.t, ticks: KNOCKBACK_TICKS };
+        f.move = { from: [event.from, y], to: [event.to, y], start: event.t, ticks: KNOCKBACK_TICKS, knockback: true };
         break;
       }
+      case 'target':
+        f.target = event.target;
+        break;
+      case 'protect':
+        f.covering = event.ally;
+        break;
+      case 'intercepted':
+        f.covering = null;
+        // Drawn above the block or hit the bearer takes in the same tick.
+        addFloater(event, event.f, 'Covered!', 'block', 18);
+        break;
       case 'off_balance':
+        f.move = stopped(f, event.t);
         f.offBalanceUntil = event.until;
         break;
       case 'immobilized':
+        f.move = stopped(f, event.t);
         f.immobilizedUntil = event.until;
         f.action = null;
         break;
@@ -143,6 +162,7 @@ export function createReplay(log) {
         f.immobilizedUntil = event.t;
         break;
       case 'interrupted':
+        f.move = stopped(f, event.t);
         f.action = null;
         break;
       case 'stance_start':
@@ -152,6 +172,7 @@ export function createReplay(log) {
         f.stance = false;
         break;
       case 'rest_start':
+        f.move = stopped(f, event.t);
         f.resting = true;
         break;
       case 'rest_end':
@@ -176,7 +197,36 @@ export function createReplay(log) {
     }
   }
 
+  /**
+   * Whom a fighter faces: the target of the strike it winds up, else the enemy it goes after (`target` events),
+   * else the nearest standing enemy (logs from before team battles have no `target` events).
+   */
+  function facingTarget(fighter, x, y, tick) {
+    const chosen = fighter.action?.target ?? fighter.target;
+    if (chosen !== null && chosen !== undefined && fighters[chosen]) {
+      return fighters[chosen];
+    }
+    let nearest = null;
+    let best = Infinity;
+    for (const other of fighters) {
+      if (other.side === fighter.side || other.defeated) {
+        continue;
+      }
+      const [ox, oy] = positionAt(other, tick);
+      const distance = Math.abs(ox - x) + 2 * Math.abs(oy - y);
+      if (distance < best) {
+        best = distance;
+        nearest = other;
+      }
+    }
+    return nearest ?? fighters.find((other) => other.side !== fighter.side) ?? null;
+  }
+
   function stopped(fighter, tick) {
+    if (fighter.move.knockback) {
+      // The server already has the fighter at the end of the push; let the slide finish there.
+      return fighter.move;
+    }
     const position = positionAt(fighter, tick);
     return { from: position, to: position, start: tick, ticks: 0 };
   }
@@ -207,7 +257,7 @@ export function createReplay(log) {
       tick,
       fighters: fighters.map((fighter) => {
         const [x, y] = positionAt(fighter, tick);
-        const opponent = fighters.find((other) => other.index !== fighter.index);
+        const opponent = facingTarget(fighter, x, y, tick);
         const opponentX = opponent ? positionAt(opponent, tick)[0] : x + 1;
         return {
           index: fighter.index,
@@ -230,6 +280,7 @@ export function createReplay(log) {
           immobilized: tick < fighter.immobilizedUntil,
           offBalance: tick < fighter.offBalanceUntil,
           defeated: fighter.defeated,
+          covering: fighter.covering,
           windup: fighter.action
             ? { ...fighter.action, progress: Math.min(1, (tick - fighter.action.start) / Math.max(1, fighter.action.ticks)) }
             : null,
@@ -312,7 +363,16 @@ export function describeEvent(event, fighters) {
     case 'missed':
       return `${name(event.f)}'s ${attack} misses.`;
     case 'knockback':
-      return `${name(event.f)} is pushed back.`;
+      // Light pushes from ordinary hits and blocks happen all the time; only the big ones get a line.
+      return event.cause === 'hit' || event.cause === 'block' ? null : `${name(event.f)} is pushed back.`;
+    case 'observe':
+      return fighters.length === 2
+        ? `${name(event.f)} pauses to watch ${name(1 - event.f)}.`
+        : `${name(event.f)} pauses to watch the fight.`;
+    case 'protect':
+      return `${name(event.f)} moves to cover ${name(event.ally)} from ${name(event.attacker)}'s ${attack}.`;
+    case 'intercepted':
+      return `${name(event.f)} steps in front of ${name(event.ally)} and takes ${name(event.attacker)}'s ${attack}.`;
     case 'stance_start':
       return `${name(event.f)} takes a defensive stance.`;
     case 'stance_end':

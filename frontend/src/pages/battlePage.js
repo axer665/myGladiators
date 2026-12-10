@@ -33,10 +33,11 @@ function BattleView(battle, { replayState, feed, onTogglePlay, onRestart, onSeek
   const me = battle.sides.find((side) => side.mine);
   const [left, right] = battle.sides;
   const tickMs = battle.log.tickMs ?? 100;
+  const names = (side) => side.fighters.map((fighter) => fighter.gladiator.name).join(' & ');
 
   return [
     h('header', { class: 'page-header' },
-      h('h1', null, `${left.gladiator.name} vs ${right.gladiator.name}`),
+      h('h1', null, `${names(left)} vs ${names(right)}`),
       me ? h('p', { class: `result result--large result--${me.result}` },
         RESULT_LABELS[me.result], me.reward > 0 ? ` · +${formatCoins(me.reward)}` : '') : null,
     ),
@@ -49,7 +50,7 @@ function BattleView(battle, { replayState, feed, onTogglePlay, onRestart, onSeek
           class: 'replay__canvas',
           'data-replay': String(battle.id),
           role: 'img',
-          'aria-label': `Replay of ${left.gladiator.name} against ${right.gladiator.name}`,
+          'aria-label': `Replay of ${names(left)} against ${names(right)}`,
         }),
         h('div', { class: 'replay__controls' },
           h('button', { type: 'button', class: 'button button--primary', onClick: onTogglePlay },
@@ -84,14 +85,20 @@ function BattleView(battle, { replayState, feed, onTogglePlay, onRestart, onSeek
     h('table', { class: 'result-table' },
       h('thead', null, h('tr', null,
         ['School', 'Gladiator', 'Strategy', 'Health', 'Result', 'Reward'].map((label) => h('th', { key: label }, label)))),
-      h('tbody', null, battle.sides.map((side) => h('tr', { key: side.side, class: { 'result-table__mine': side.mine } },
-        h('td', null, side.school),
-        h('td', null, `${side.gladiator.name} (${side.gladiator.class.name})`),
-        h('td', null, side.strategy ? side.strategy.name : '—'),
-        h('td', null, `${side.health.before} → ${side.health.after}`),
-        h('td', null, h('span', { class: `result result--${side.result}` }, RESULT_LABELS[side.result] ?? side.result)),
-        h('td', null, side.reward > 0 ? formatCoins(side.reward) : '—'),
-      ))),
+      // One row per gladiator; school, result and the school's reward span its rows.
+      h('tbody', null, battle.sides.flatMap((side) => side.fighters.map((fighter, slot) => h('tr', {
+        key: `${side.side}-${slot}`, class: { 'result-table__mine': side.mine },
+      },
+        slot === 0 ? h('td', { rowspan: String(side.fighters.length) }, side.school) : null,
+        h('td', null, `${fighter.gladiator.name} (${fighter.gladiator.class.name})`),
+        h('td', null, fighter.strategy ? fighter.strategy.name : '—'),
+        h('td', null, `${fighter.health.before} → ${fighter.health.after}`),
+        slot === 0
+          ? h('td', { rowspan: String(side.fighters.length) },
+            h('span', { class: `result result--${side.result}` }, RESULT_LABELS[side.result] ?? side.result))
+          : null,
+        slot === 0 ? h('td', { rowspan: String(side.fighters.length) }, side.reward > 0 ? formatCoins(side.reward) : '—') : null,
+      )))),
     ),
     battle.outcome === 'draw' ? h('p', { class: 'muted' }, 'Nobody was defeated before the time limit.') : null,
   ];

@@ -45,7 +45,13 @@ export function drawFrame(ctx, frame, { arenaWidth, labels }) {
     const fighter = frame.fighters[floater.f];
     drawFloater(ctx, floater, sx(fighter.x), sy(fighter.y));
   }
-  frame.fighters.forEach((fighter, i) => drawStatusPanel(ctx, fighter, labels[i] ?? fighter.name, i));
+  // Status panels: side 0 on the left, side 1 on the right, one row per fighter in lineup order.
+  const rows = [0, 0];
+  const teamSize = Math.max(1, Math.ceil(frame.fighters.length / 2));
+  frame.fighters.forEach((fighter, i) => {
+    drawStatusPanel(ctx, fighter, labels[i] ?? fighter.name, fighter.side, rows[fighter.side], teamSize);
+    rows[fighter.side] += 1;
+  });
   if (frame.result) {
     drawResult(ctx, frame);
   }
@@ -283,39 +289,54 @@ function drawFloater(ctx, floater, x, y) {
   ctx.fillStyle = FLOATER_COLOURS[floater.kind] ?? '#333';
   ctx.font = floater.kind === 'hit' || floater.kind === 'defeat' ? 'bold 15px sans-serif' : 'bold 12px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(floater.text, x, y - 80 - floater.age * 24);
+  ctx.fillText(floater.text, x, y - 80 - (floater.lift ?? 0) - floater.age * 24);
   ctx.restore();
 }
 
-function drawStatusPanel(ctx, f, label, slot) {
+/**
+ * One fighter's name, health and energy. 1x1: a tall panel per side. Teams: compact rows stacked per side, so
+ * they fit above the arena (up to five per side).
+ */
+function drawStatusPanel(ctx, f, label, side, row, teamSize) {
   const width = 260;
-  const x = slot === 0 ? 14 : VIEW_WIDTH - width - 14;
-  const y = 12;
+  const compact = teamSize > 1;
+  const height = compact ? Math.min(44, Math.floor(96 / teamSize)) : 58;
+  const x = side === 0 ? 14 : VIEW_WIDTH - width - 14;
+  const y = 12 + row * (height + 4);
+  ctx.save();
+  if (f.defeated) {
+    ctx.globalAlpha = 0.55;
+  }
   ctx.fillStyle = 'rgba(255, 250, 238, 0.92)';
-  roundRect(ctx, x, y, width, 58, 6);
+  roundRect(ctx, x, y, width, height, 6);
   ctx.fill();
   ctx.fillStyle = SIDE_COLOURS[f.side];
-  ctx.fillRect(x, y, 5, 58);
+  ctx.fillRect(x, y, 5, height);
 
   ctx.fillStyle = '#2b2118';
-  ctx.font = 'bold 13px sans-serif';
+  ctx.font = compact ? 'bold 11px sans-serif' : 'bold 13px sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(label, x + 14, y + 18);
+  ctx.fillText(label, x + 14, y + (compact ? 13 : 18));
 
-  bar(ctx, x + 14, y + 26, width - 70, 9, f.maxHealth > 0 ? f.health / f.maxHealth : 0, '#b3362c');
-  bar(ctx, x + 14, y + 41, width - 70, 7, f.energy / 100, '#c9a227');
+  const healthY = compact ? y + height - 19 : y + 26;
+  const energyY = compact ? y + height - 8 : y + 41;
+  bar(ctx, x + 14, healthY, width - 70, compact ? 7 : 9, f.maxHealth > 0 ? f.health / f.maxHealth : 0, '#b3362c');
+  bar(ctx, x + 14, energyY, width - 70, compact ? 4 : 7, f.energy / 100, '#c9a227');
   ctx.fillStyle = '#2b2118';
-  ctx.font = '11px sans-serif';
-  ctx.fillText(`${f.health}/${f.maxHealth}`, x + width - 52, y + 34);
-  ctx.fillText(`${f.energy}%`, x + width - 52, y + 48);
-
-  const status = f.defeated ? 'Defeated' : f.immobilized ? 'Netted' : f.stance ? 'Stance' : f.resting ? 'Resting' : f.offBalance ? 'Off balance' : '';
-  if (status) {
-    ctx.font = 'italic 11px sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText(status, x + width - 10, y + 18);
-    ctx.textAlign = 'left';
+  ctx.font = compact ? '10px sans-serif' : '11px sans-serif';
+  ctx.fillText(`${f.health}/${f.maxHealth}`, x + width - 52, healthY + (compact ? 7 : 8));
+  if (!compact) {
+    ctx.fillText(`${f.energy}%`, x + width - 52, y + 48);
   }
+
+  const status = f.defeated ? 'Defeated' : f.immobilized ? 'Netted' : f.covering !== null && f.covering !== undefined ? 'Covering'
+    : f.stance ? 'Stance' : f.resting ? 'Resting' : f.offBalance ? 'Off balance' : '';
+  if (status) {
+    ctx.font = compact ? 'italic 10px sans-serif' : 'italic 11px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(status, x + width - 10, y + (compact ? 13 : 18));
+  }
+  ctx.restore();
 }
 
 function bar(ctx, x, y, width, height, fraction, colour) {
@@ -327,8 +348,10 @@ function bar(ctx, x, y, width, height, fraction, colour) {
 
 function drawResult(ctx, frame) {
   const { outcome, winnerSide } = frame.result;
-  const winner = frame.fighters.find((f) => f.side === winnerSide);
-  const text = outcome === 'draw' ? 'Draw' : `${winner?.name ?? 'Side ' + winnerSide} wins`;
+  const winners = frame.fighters.filter((f) => f.side === winnerSide).map((f) => f.name);
+  const text = outcome === 'draw' ? 'Draw'
+    : winners.length === 0 ? `Side ${winnerSide} wins`
+      : `${winners.join(' & ')} ${winners.length > 1 ? 'win' : 'wins'}`;
   ctx.fillStyle = 'rgba(30, 20, 10, 0.55)';
   ctx.fillRect(0, VIEW_HEIGHT / 2 - 30, VIEW_WIDTH, 60);
   ctx.fillStyle = '#fff8e6';

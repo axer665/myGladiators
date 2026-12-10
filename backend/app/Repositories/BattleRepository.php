@@ -44,17 +44,17 @@ final class BattleRepository
     }
 
     /**
-     * @param array{side: int, school_id: int, gladiator_id: int, gladiator_name: string, gladiator_class: string,
+     * @param array{side: int, slot: int, school_id: int, gladiator_id: int, gladiator_name: string, gladiator_class: string,
      *              strategy: string, result: string, reward: int, health_before: int, health_after: int} $p
      */
     public function addParticipant(int $battleId, array $p): void
     {
         $this->db->execute(
-            'INSERT INTO battle_participants (battle_id, side, school_id, gladiator_id, gladiator_name, gladiator_class,
+            'INSERT INTO battle_participants (battle_id, side, slot, school_id, gladiator_id, gladiator_name, gladiator_class,
                 strategy, result, reward, health_before, health_after)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
-                $battleId, $p['side'], $p['school_id'], $p['gladiator_id'], $p['gladiator_name'], $p['gladiator_class'],
+                $battleId, $p['side'], $p['slot'], $p['school_id'], $p['gladiator_id'], $p['gladiator_name'], $p['gladiator_class'],
                 $p['strategy'], $p['result'], $p['reward'], $p['health_before'], $p['health_after'],
             ],
         );
@@ -85,38 +85,47 @@ final class BattleRepository
     }
 
     /**
-     * @return list<array<string, mixed>> participants by side, with usernames
+     * @return list<array<string, mixed>> participants by side and slot, with usernames
      */
     public function participants(int $battleId): array
     {
         return $this->db->fetchAll(
-            'SELECT p.side, p.school_id, p.gladiator_id, p.gladiator_name, p.gladiator_class, p.strategy, p.result,
+            'SELECT p.side, p.slot, p.school_id, p.gladiator_id, p.gladiator_name, p.gladiator_class, p.strategy, p.result,
                     p.reward, p.health_before, p.health_after, u.username
              FROM battle_participants p
              JOIN schools s ON s.id = p.school_id
              JOIN users u ON u.id = s.user_id
-             WHERE p.battle_id = ? ORDER BY p.side',
+             WHERE p.battle_id = ? ORDER BY p.side, p.slot',
             [$battleId],
         );
     }
 
     /**
-     * @return list<array<string, mixed>> the school's latest battles, newest first
+     * @return list<array<string, mixed>> the school's latest battles, newest first; gladiator names of a lineup are
+     *                                     joined with " & " in slot order
      */
     public function recentForSchool(int $schoolId, int $limit): array
     {
         return $this->db->fetchAll(
-            'SELECT b.id, b.outcome, b.fought_at, me.result, me.reward, me.gladiator_name,
-                    them.gladiator_name AS opponent_gladiator, u.username AS opponent_name
-             FROM battle_participants me
-             JOIN battles b ON b.id = me.battle_id
-             JOIN battle_participants them ON them.battle_id = me.battle_id AND them.side <> me.side
-             JOIN schools s ON s.id = them.school_id
+            'SELECT b.id, b.format, b.outcome, b.fought_at, mine.result, mine.reward, mine.gladiator_name,
+                    theirs.gladiator_name AS opponent_gladiator, u.username AS opponent_name
+             FROM (
+                 SELECT DISTINCT battle_id FROM battle_participants WHERE school_id = ? ORDER BY battle_id DESC LIMIT ?
+             ) recent
+             JOIN battles b ON b.id = recent.battle_id
+             JOIN LATERAL (
+                 SELECT MIN(p.side) AS side, MIN(p.result) AS result, SUM(p.reward) AS reward,
+                        string_agg(p.gladiator_name, \' & \' ORDER BY p.slot) AS gladiator_name
+                 FROM battle_participants p WHERE p.battle_id = b.id AND p.school_id = ?
+             ) mine ON true
+             JOIN LATERAL (
+                 SELECT MIN(p.school_id) AS school_id, string_agg(p.gladiator_name, \' & \' ORDER BY p.slot) AS gladiator_name
+                 FROM battle_participants p WHERE p.battle_id = b.id AND p.side <> mine.side
+             ) theirs ON true
+             JOIN schools s ON s.id = theirs.school_id
              JOIN users u ON u.id = s.user_id
-             WHERE me.school_id = ?
-             ORDER BY b.id DESC
-             LIMIT ?',
-            [$schoolId, $limit],
+             ORDER BY b.id DESC',
+            [$schoolId, $limit, $schoolId],
         );
     }
 }

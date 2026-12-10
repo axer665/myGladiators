@@ -1,0 +1,89 @@
+{
+    "note": "md5 of json_encode(log) from the 1x1-only simulator; target events and the slot field are removed before comparing",
+    "cases": [
+        {
+            "a": "murmillo",
+            "b": "murmillo",
+            "strategy": 0,
+            "seed": 1,
+            "md5": "523213e42d419c708b3a421693fa8e64"
+        },
+        {
+            "a": "murmillo",
+            "b": "thraex",
+            "strategy": 0,
+            "seed": 1,
+            "md5": "13e8f1d16e68f98de23b42fda66c182e"
+        },
+        {
+            "a": "secutor",
+            "b": "murmillo",
+            "strategy": 0,
+            "seed": 1,
+            "md5": "5e7320aa6cf770547bfcdc3d1bc0a321"
+        },
+        {
+            "a": "secutor",
+            "b": "thraex",
+            "strategy": 0,
+            "seed": 1,
+            "md5": "9a0963031863e89a68cc787d84426c90"
+        },
+        {
+            "a": "dimachaerus",
+            "b": "murmillo",
+            "strategy": 0,
+            "seed": 1,
+            "md5": "fe28fd8db11653977fe9ec6ad0c6518b"
+        },
+        {
+            "a": "dimachaerus",
+            "b": "thraex",
+            "strategy": 0,
+            "seed": 1,
+            "md5": "64a0e42798c735b0e865390f6fcc8108"
+        },
+        {
+            "a": "thraex",
+            "b": "murmillo",
+            "strategy": 0,
+            "seed": 1,
+            "md5": "f3598d6b2f838c919b68d7f51881b2c5"
+        },
+        {
+            "a": "thraex",
+            "b": "thraex",
+            "strategy": 0,
+            "seed": 1,
+            "md5": "909324775949de85dec96dac9d8af873"
+        },
+        {
+            "a": "hoplomachus",
+            "b": "murmillo",
+            "strategy": 0,
+            "seed": 1,
+            "md5": "f8fd8600a45dbe43fbd791f2b3834094"
+        },
+        {
+            "a": "hoplomachus",
+            "b": "thraex",
+            "strategy": 0,
+            "seed": 1,
+            "md5": "e5c954be0cda9215d7b4e8ee4a492fd8"
+        },
+        {
+            "a": "retiarius",
+            "b": "murmillo",
+            "strategy": 0,
+            "seed": 1,
+            "md5": "d6e846e95c1ab345b160a3f112ac4740"
+        },
+        {
+            "a": "retiarius",
+            "b": "thraex",
+            "strategy": 0,
+            "seed": 1,
+            "md5": "2645f574643b5d146d86794d4116bc58"
+        }
+    ]
+}

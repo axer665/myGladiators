@@ -7,7 +7,7 @@ namespace App\Models;
 use App\Domain\Combat\Strategy;
 
 /**
- * One side's lineup in an open arena request.
+ * One gladiator of a school's lineup in an open arena request (slot = position in the lineup).
  */
 final readonly class ArenaEntry
 {
@@ -17,6 +17,7 @@ final readonly class ArenaEntry
         public int $gladiatorId,
         public Strategy $strategy,
         public bool $ready,
+        public int $slot = 0,
     ) {
     }
 
@@ -31,6 +32,7 @@ final readonly class ArenaEntry
             (int) $row['gladiator_id'],
             Strategy::from((string) $row['strategy']),
             (bool) $row['ready'],
+            (int) ($row['slot'] ?? 0),
         );
     }
 }

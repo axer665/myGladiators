@@ -36,7 +36,7 @@ final class ArenaController
 
         return Response::json(['data' => [
             'formats' => $this->formats,
-            'upcomingFormats' => ['2x2'],
+            'upcomingFormats' => [],
             'classes' => array_map(
                 static fn (string $c): array => GladiatorPresenter::gladiatorClass(\App\Domain\Gladiators\GladiatorClass::from($c)),
                 $this->playableClasses,
@@ -83,9 +83,9 @@ final class ArenaController
 
     public function lineup(Request $request): Response
     {
-        $input = $this->validator->lineup($request->body());
+        $lineup = $this->validator->lineup($request->body());
 
-        return $this->view($this->arena->setLineup(self::userId($request), self::id($request), $input['gladiatorId'], $input['strategy']));
+        return $this->view($this->arena->setLineup(self::userId($request), self::id($request), $lineup));
     }
 
     public function ready(Request $request): Response

@@ -9,22 +9,23 @@ import { formatCoins, formatDate } from '../features/shared/format.js';
  *
  * @param {{
  *   arenaState: object,
- *   formState: { createClasses: string[]|null },
+ *   formState: { createFormat: string|null, createClasses: string[]|null },
  *   actionState: { pending: string|null, error: string|null },
  *   onRetry: () => void,
  *   onToggleClass: (classId: string, allClassIds: string[]) => void,
- *   onCreate: (classIds: string[]) => void,
+ *   onChooseFormat: (format: string) => void,
+ *   onCreate: (format: string, classIds: string[]) => void,
  *   onJoin: (requestId: number) => void,
  * }} props
  */
-export function ArenaPage({ arenaState, formState, actionState, onRetry, onToggleClass, onCreate, onJoin }) {
+export function ArenaPage({ arenaState, formState, actionState, onRetry, onToggleClass, onChooseFormat, onCreate, onJoin }) {
   return h('section', { class: 'page arena' },
     h('header', { class: 'page-header' }, h('h1', null, 'Arena')),
     ActionError(actionState),
     ResourceView(arenaState, (arena) => [
       h('p', { class: 'muted' },
         `Rewards: victory ${formatCoins(arena.rewards.win)}, draw ${formatCoins(arena.rewards.draw)}, defeat ${formatCoins(arena.rewards.loss)}.`),
-      CreateForm(arena, formState, actionState, onToggleClass, onCreate),
+      CreateForm(arena, formState, actionState, onToggleClass, onChooseFormat, onCreate),
       h('h2', null, 'Your requests'),
       arena.mine.length === 0
         ? h('p', { class: 'muted' }, 'You have no open requests.')
@@ -68,23 +69,25 @@ export function ArenaPage({ arenaState, formState, actionState, onRetry, onToggl
   );
 }
 
-function CreateForm(arena, formState, actionState, onToggleClass, onCreate) {
+function CreateForm(arena, formState, actionState, onToggleClass, onChooseFormat, onCreate) {
   const allIds = arena.classes.map((c) => c.id);
   const selected = formState.createClasses ?? allIds;
+  const format = formState.createFormat ?? arena.formats[0];
+  const teamSize = Number(format.split('x')[0]);
 
   return h('form', {
     class: 'panel',
     onSubmit: (event) => {
       event.preventDefault();
-      onCreate(selected);
+      onCreate(format, selected);
     },
   },
     h('h2', { class: 'panel__title' }, 'New request'),
     h('div', { class: 'form-row' },
       h('span', { class: 'form-label' }, 'Format'),
       h('div', { class: 'choice-list' },
-        arena.formats.map((format) => h('label', { key: format, class: 'choice' },
-          h('input', { type: 'radio', name: 'format', value: format, checked: true }), ` ${format}`)),
+        arena.formats.map((f) => h('label', { key: f, class: 'choice' },
+          h('input', { type: 'radio', name: 'format', value: f, checked: f === format, onChange: () => onChooseFormat(f) }), ` ${f}`)),
         arena.upcomingFormats.map((format) => h('label', { key: format, class: 'choice choice--disabled' },
           h('input', { type: 'radio', name: 'format', value: format, disabled: true }), ` ${format} (coming soon)`)),
       ),
@@ -101,7 +104,9 @@ function CreateForm(arena, formState, actionState, onToggleClass, onCreate) {
           }), ` ${c.name}`)),
       ),
     ),
-    h('p', { class: 'muted' }, 'You choose your gladiator after an opponent joins.'),
+    h('p', { class: 'muted' }, teamSize > 1
+      ? `Each school enters ${teamSize} gladiators, chosen after an opponent joins.`
+      : 'You choose your gladiator after an opponent joins.'),
     h('button', { type: 'submit', class: 'button button--primary', disabled: actionState.pending !== null },
       actionState.pending === 'create' ? 'Creating…' : 'Create request'),
   );

@@ -2,7 +2,7 @@ import { h } from '../core/vdom/vdom.js';
 import { ResourceView } from '../components/resource.js';
 import { ActionError, BackLink, ClassList, STRATEGY_HINTS } from '../components/arena.js';
 import { ClassBadge, HealthBar } from '../components/gladiator.js';
-import { eligibleGladiators, lineupDraft, requestStatusText } from '../features/arena/arenaStore.js';
+import { eligibleGladiators, lineupDraft, lineupSaved, requestStatusText } from '../features/arena/arenaStore.js';
 
 const STRATEGIES = [
   { id: 'aggressive', name: 'Aggressive' },
@@ -24,8 +24,8 @@ const STRATEGIES = [
  *   onJoin: (id: number) => void,
  *   onLeave: (id: number) => void,
  *   onCancel: (id: number) => void,
- *   onLineupChange: (id: number, changes: object) => void,
- *   onSaveLineup: (id: number, lineup: { gladiatorId: number, strategy: string }) => void,
+ *   onLineupChange: (id: number, slot: number, changes: object) => void,
+ *   onSaveLineup: (id: number, lineup: Array<{ gladiatorId: number, strategy: string }>) => void,
  *   onReady: (id: number) => void,
  * }} props
  */
@@ -92,20 +92,19 @@ function RequestView(request, props) {
 }
 
 function SideCard(side) {
-  const gladiator = side.lineup?.gladiator ?? null;
   return h('article', { key: side.side, class: { card: true, 'side-card': true, 'side-card--mine': side.mine } },
     h('header', { class: 'side-card__header' },
       h('span', { class: 'side-card__school' }, side.school ?? 'Waiting for an opponent'),
       side.school ? h('span', { class: { 'ready-badge': true, 'ready-badge--ready': side.ready } }, side.ready ? 'Ready' : 'Not ready') : null,
     ),
-    gladiator
-      ? [
-        h('span', { class: 'card__title' }, gladiator.name),
-        ClassBadge(gladiator.class),
-        HealthBar(gladiator.health),
-        side.lineup.strategy ? h('p', { class: 'muted' }, `Strategy: ${side.lineup.strategy.name}`) : null,
-      ]
-      : h('p', { class: 'muted' }, side.school ? 'No gladiator chosen yet.' : ''),
+    side.lineup
+      ? side.lineup.map((member, slot) => h('div', { key: slot, class: 'side-card__member' },
+        h('span', { class: 'card__title' }, member.gladiator.name),
+        ClassBadge(member.gladiator.class),
+        HealthBar(member.gladiator.health),
+        member.strategy ? h('p', { class: 'muted' }, `Strategy: ${member.strategy.name}`) : null,
+      ))
+      : h('p', { class: 'muted' }, side.school ? 'No lineup chosen yet.' : ''),
   );
 }
 
@@ -123,9 +122,16 @@ function LineupForm(request, mine, { rosterState, formState, actionState, onLine
     );
   }
   const draft = lineupDraft(formState, request, eligible);
-  const saved = mine.lineup;
-  const unchanged = saved && saved.gladiator.id === draft.gladiatorId && saved.strategy?.id === draft.strategy;
+  const unchanged = lineupSaved(draft, request);
   const id = request.id;
+  const team = draft.length > 1;
+  if (eligible.length < draft.length) {
+    return h('div', { class: 'panel' },
+      h('h2', { class: 'panel__title' }, 'Your lineup'),
+      h('p', null, `This format needs ${draft.length} gladiators of an allowed class with health left; you have ${eligible.length}.`),
+      h('p', null, h('a', { href: '/school/trader', 'data-link': true }, 'Visit the slave trader')),
+    );
+  }
 
   return h('form', {
     class: 'panel',
@@ -135,29 +141,32 @@ function LineupForm(request, mine, { rosterState, formState, actionState, onLine
     },
   },
     h('h2', { class: 'panel__title' }, 'Your lineup'),
-    h('label', { class: 'form-row' },
-      h('span', { class: 'form-label' }, 'Gladiator'),
-      h('select', {
-        class: 'input',
-        value: String(draft.gladiatorId),
-        onChange: (event) => onLineupChange(id, { gladiatorId: Number(event.target.value) }),
-      }, eligible.map((g) => h('option', { key: g.id, value: String(g.id) },
-        `${g.name} · ${g.class.name} · health ${g.health.current}/${g.health.max}`))),
-    ),
-    h('fieldset', { class: 'form-row' },
-      h('legend', { class: 'form-label' }, 'Strategy'),
-      STRATEGIES.map((s) => h('label', { key: s.id, class: 'choice choice--block' },
-        h('input', {
-          type: 'radio',
-          name: 'strategy',
-          value: s.id,
-          checked: draft.strategy === s.id,
-          onChange: () => onLineupChange(id, { strategy: s.id }),
-        }),
-        ` ${s.name}`,
-        h('span', { class: 'muted choice__hint' }, STRATEGY_HINTS[s.id]),
-      )),
-    ),
+    draft.map((member, slot) => h('div', { key: slot, class: 'lineup-slot' },
+      team ? h('h3', { class: 'lineup-slot__title' }, `Gladiator ${slot + 1}`) : null,
+      h('label', { class: 'form-row' },
+        h('span', { class: 'form-label' }, 'Gladiator'),
+        h('select', {
+          class: 'input',
+          value: String(member.gladiatorId),
+          onChange: (event) => onLineupChange(id, slot, { gladiatorId: Number(event.target.value) }),
+        }, eligible.map((g) => h('option', { key: g.id, value: String(g.id) },
+          `${g.name} · ${g.class.name} · health ${g.health.current}/${g.health.max}`))),
+      ),
+      h('fieldset', { class: 'form-row' },
+        h('legend', { class: 'form-label' }, 'Strategy'),
+        STRATEGIES.map((s) => h('label', { key: s.id, class: 'choice choice--block' },
+          h('input', {
+            type: 'radio',
+            name: `strategy-${slot}`,
+            value: s.id,
+            checked: member.strategy === s.id,
+            onChange: () => onLineupChange(id, slot, { strategy: s.id }),
+          }),
+          ` ${s.name}`,
+          h('span', { class: 'muted choice__hint' }, STRATEGY_HINTS[s.id]),
+        )),
+      ),
+    )),
     h('button', { type: 'submit', class: 'button button--primary', disabled: actionState.pending !== null || unchanged },
       actionState.pending === 'lineup' ? 'Saving…' : unchanged ? 'Lineup saved' : 'Save lineup'),
   );

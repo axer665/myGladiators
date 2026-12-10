@@ -1,7 +1,7 @@
 # Technical Analysis and Implementation Roadmap
 
 Status: **Approved 2026-12-08** for phases 1–4. Gameplay questions in §7 remain open.
-Resolved since approval (see `decisions.md` D-20–D-45): G-1, G-2, G-3, G-5, G-6, G-7, G-10 (standard kits), G-13, G-14, C-1–C-6, C-8, C-10–C-12, M-1, M-3–M-6. Phases 5, 6 and 8–12 (school, trader, combat, arena, replay) are implemented; 2x2 (C-7) and injuries (C-9) stay open.
+Resolved since approval (see `decisions.md` D-20–D-53): G-1, G-2, G-3, G-5, G-6, G-7, G-10 (standard kits), G-13, G-14, C-1–C-8, C-10–C-12, M-1, M-3–M-6. Phases 5, 6 and 8–13 (school, trader, combat, arena, replay, 2x2) are implemented; injuries (C-9) stay open.
 Implementation-time changes to this plan are recorded in `decisions.md` (notably D-12: the router lives in `app/Core/Routing/`; D-13: a small explicit service registry is used).
 Sources: `README.md`, `01-technical-architecture.md`, `02-application-and-gameplay.md`, `03-combat-system.md`, `04-public-site-authentication.md`.
 
@@ -367,7 +367,7 @@ Phases 1–4 can proceed immediately after approval. Phases 5+ need the gameplay
 | C-4 | **Blocking without a shield**: Dimachaerus, Hoplomachus, and Retiarius have no shield — can they block with weapons? "Attack directions" are undecided, yet blocking depends on them. Proposal: no direction system in MVP; block chance depends on shield/equipment. |
 | C-5 | **Kicks**: available to all classes? Net-immobilized fighters "cannot defend" — so every hit lands? |
 | C-6 | **Retiarius**: when trident vs dagger? Secutor's "almost immediately" needs a number. **Hoplomachus**: spear and net ranges (only their relative order is known: spear range > net range). |
-| C-7 | **2x2**: target selection, ally behaviour, whether a defeated fighter's partner fights on alone — all undecided, and required to implement 2x2. |
+| C-7 | **2x2**: target selection, ally behaviour, whether a defeated fighter's partner fights on alone. **Resolved 2026-12-10** (D-49 – D-53): nearest-enemy targeting with hysteresis, lane slots and shield cover, partners fight on until the whole team is down. |
 | C-8 | **Strategies**: the player must choose one per gladiator [C], but no strategies exist. Proposal: 3 presets (Aggressive / Balanced / Defensive) that only shift action-selection weights. Or a single default until designed. |
 | C-9 | **Injuries**: probability, kinds, and size of max-health reduction are undecided. |
 | C-10 | **Provocator**: unique mechanic not approved. Should the class exist in MVP with only general actions, or be excluded from the trader/forge until designed? |

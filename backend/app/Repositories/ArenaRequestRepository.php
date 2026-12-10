@@ -96,32 +96,37 @@ final class ArenaRequestRepository
     }
 
     /**
-     * @return array<int, ArenaEntry> keyed by school id
+     * @return array<int, list<ArenaEntry>> lineups keyed by school id, in slot order
      */
     public function entries(int $requestId): array
     {
         $entries = [];
         foreach ($this->db->fetchAll(
-            'SELECT request_id, school_id, gladiator_id, strategy, ready FROM arena_entries WHERE request_id = ?',
+            'SELECT request_id, school_id, slot, gladiator_id, strategy, ready FROM arena_entries
+             WHERE request_id = ? ORDER BY school_id, slot',
             [$requestId],
         ) as $row) {
             $entry = ArenaEntry::fromRow($row);
-            $entries[$entry->schoolId] = $entry;
+            $entries[$entry->schoolId][] = $entry;
         }
 
         return $entries;
     }
 
     /**
-     * Sets a side's lineup. Clears every ready flag of the request (D-40).
+     * Replaces a school's whole lineup. Clears every ready flag of the request (D-40).
+     *
+     * @param list<array{gladiatorId: int, strategy: Strategy}> $lineup in slot order
      */
-    public function saveEntry(int $requestId, int $schoolId, int $gladiatorId, Strategy $strategy): void
+    public function saveLineup(int $requestId, int $schoolId, array $lineup): void
     {
-        $this->db->execute(
-            'INSERT INTO arena_entries (request_id, school_id, gladiator_id, strategy) VALUES (?, ?, ?, ?)
-             ON CONFLICT (request_id, school_id) DO UPDATE SET gladiator_id = EXCLUDED.gladiator_id, strategy = EXCLUDED.strategy',
-            [$requestId, $schoolId, $gladiatorId, $strategy->value],
-        );
+        $this->db->execute('DELETE FROM arena_entries WHERE request_id = ? AND school_id = ?', [$requestId, $schoolId]);
+        foreach ($lineup as $slot => $member) {
+            $this->db->execute(
+                'INSERT INTO arena_entries (request_id, school_id, slot, gladiator_id, strategy) VALUES (?, ?, ?, ?, ?)',
+                [$requestId, $schoolId, $slot, $member['gladiatorId'], $member['strategy']->value],
+            );
+        }
         $this->clearReady($requestId);
     }
 

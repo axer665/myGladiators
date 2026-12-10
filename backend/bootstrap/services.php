@@ -183,6 +183,7 @@ return static function (array $config): Container {
         $c->get(ArenaRewards::class),
         $c->get(Randomizer::class),
         $c->get(Clock::class),
+        $balance['arena']['team_sizes'],
     ));
 
     // Presenters

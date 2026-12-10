@@ -22,7 +22,7 @@ and a vanilla JavaScript frontend with a small custom virtual DOM and state stor
 | 9–10 | Deterministic 1x1 simulator with all six class mechanics and three strategy presets | Done |
 | 11 | Arena 1x1: requests, join/leave/cancel, lineups, ready reset, battle in one transaction, rewards, natural health recovery | Done |
 | 12 | Canvas replay of the server event log (play, pause, seek, speed, combat feed) | Done |
-| 13 | 2x2 battles | Blocked on C-7 (targeting) |
+| 13 | 2x2 battles: one engine for teams up to 5, targeting, body collisions, lane slots, shield cover, 2x2 arena lineups and replay | Done (3x3–5x5 engine-only, not offered) |
 | 14 | Massage room, healer, injuries | Blocked on G-11, G-12, C-9 |
 
 All balance numbers are provisional and live in `backend/config/balance.php`.

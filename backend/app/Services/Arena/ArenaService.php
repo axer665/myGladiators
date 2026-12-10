@@ -46,6 +46,8 @@ final class ArenaService
         private readonly ArenaRewards $rewards,
         private readonly Randomizer $randomizer,
         private readonly Clock $clock,
+        /** @var array<string, int> gladiators per school, by format (D-53) */
+        private readonly array $teamSizes = ['1x1' => 1],
     ) {
     }
 
@@ -145,34 +147,53 @@ final class ArenaService
     }
 
     /**
-     * Sets the school's gladiator and strategy. Clears both ready confirmations (D-40).
+     * Sets the school's whole lineup: one gladiator and strategy per slot, as many as the format needs (D-53).
+     * Clears both ready confirmations (D-40).
+     *
+     * @param list<array{gladiatorId: int, strategy: Strategy}> $lineup in lineup order, distinct gladiators
      */
-    public function setLineup(int $userId, int $requestId, int $gladiatorId, Strategy $strategy): ArenaRequestView
+    public function setLineup(int $userId, int $requestId, array $lineup): ArenaRequestView
     {
-        $this->db->transaction(function () use ($userId, $requestId, $gladiatorId, $strategy): void {
+        $this->db->transaction(function () use ($userId, $requestId, $lineup): void {
             $school = $this->school($userId);
             $request = $this->lockOpen($requestId, $school->id);
             if ($request->joinerSchoolId === null) {
                 throw new BusinessRuleException('waiting_for_opponent', 'Lineups are chosen once an opponent has joined.');
             }
-            // Same lock as release and purchase: the gladiator cannot be released while being entered.
+            $size = $this->teamSize($request);
+            if (count($lineup) !== $size) {
+                throw new BusinessRuleException('lineup_size', "A {$request->format} lineup needs exactly {$size} " . ($size === 1 ? 'gladiator.' : 'gladiators.'));
+            }
+            // Same lock as release and purchase: the gladiators cannot be released while being entered.
             $this->schools->findByIdsForUpdate([$school->id]);
-            $gladiator = $this->gladiators->findActive($school->id, $gladiatorId)
-                ?? throw new NotFoundException('Gladiator not found.');
-            if (!$request->allows($gladiator->class)) {
-                throw new BusinessRuleException('class_not_allowed', "{$gladiator->class->label()}s are not allowed in this request.");
+            foreach ($lineup as $member) {
+                $this->checkEntrant($school->id, $request, $member['gladiatorId']);
             }
-            $elsewhere = $this->requests->requestOfGladiator($gladiator->id);
-            if ($elsewhere !== null && $elsewhere !== $request->id) {
-                throw new BusinessRuleException('gladiator_busy', "{$gladiator->name} is already entered in another arena request.");
-            }
-            if ($gladiator->recoveredAt($this->recovery, $this->clock->now())->currentHealth < 1) {
-                throw new BusinessRuleException('gladiator_exhausted', "{$gladiator->name} has no health left to fight.");
-            }
-            $this->requests->saveEntry($request->id, $school->id, $gladiator->id, $strategy);
+            $this->requests->saveLineup($request->id, $school->id, $lineup);
         });
 
         return $this->get($userId, $requestId);
+    }
+
+    private function checkEntrant(int $schoolId, ArenaRequest $request, int $gladiatorId): void
+    {
+        $gladiator = $this->gladiators->findActive($schoolId, $gladiatorId)
+            ?? throw new NotFoundException('Gladiator not found.');
+        if (!$request->allows($gladiator->class)) {
+            throw new BusinessRuleException('class_not_allowed', "{$gladiator->class->label()}s are not allowed in this request.");
+        }
+        $elsewhere = $this->requests->requestOfGladiator($gladiator->id);
+        if ($elsewhere !== null && $elsewhere !== $request->id) {
+            throw new BusinessRuleException('gladiator_busy', "{$gladiator->name} is already entered in another arena request.");
+        }
+        if ($gladiator->recoveredAt($this->recovery, $this->clock->now())->currentHealth < 1) {
+            throw new BusinessRuleException('gladiator_exhausted', "{$gladiator->name} has no health left to fight.");
+        }
+    }
+
+    private function teamSize(ArenaRequest $request): int
+    {
+        return $this->teamSizes[$request->format] ?? 1;
     }
 
     /**
@@ -186,12 +207,15 @@ final class ArenaService
             $school = $this->school($userId);
             $request = $this->lockOpen($requestId, $school->id);
             $entries = $this->requests->entries($request->id);
-            if ($request->joinerSchoolId === null || count($entries) < 2) {
-                throw new BusinessRuleException('lineups_incomplete', 'Both schools must choose a gladiator first.');
+            $size = $this->teamSize($request);
+            if ($request->joinerSchoolId === null
+                || count($entries[$request->creatorSchoolId] ?? []) !== $size
+                || count($entries[$request->joinerSchoolId] ?? []) !== $size) {
+                throw new BusinessRuleException('lineups_incomplete', 'Both schools must choose their lineup first.');
             }
             $this->requests->markReady($request->id, $school->id);
-            foreach ($entries as $entry) {
-                if ($entry->schoolId !== $school->id && !$entry->ready) {
+            foreach ($entries as $schoolId => $lineup) {
+                if ($schoolId !== $school->id && !$lineup[0]->ready) {
                     return null;
                 }
             }
@@ -225,22 +249,25 @@ final class ArenaService
         $entries = $this->requests->entries($request->id);
         $schools = $this->schools->findByIdsForUpdate([$request->creatorSchoolId, (int) $request->joinerSchoolId]);
 
+        // Lineup order: side 0 then side 1, each in slot order (the simulator interleaves them itself).
         $setups = [];
-        $gladiators = [];
+        $members = [];
         foreach ([0, 1] as $side) {
             $schoolId = (int) $request->schoolOnSide($side);
-            $entry = $entries[$schoolId];
-            $gladiator = $this->gladiators->findActiveForUpdate($schoolId, $entry->gladiatorId)
-                ?? throw new BusinessRuleException('lineups_incomplete', 'A chosen gladiator is no longer available.');
-            $gladiator = $gladiator->recoveredAt($this->recovery, $now);
-            if ($gladiator->currentHealth < 1) {
-                throw new BusinessRuleException('gladiator_exhausted', "{$gladiator->name} has no health left to fight.");
+            foreach ($entries[$schoolId] as $entry) {
+                $gladiator = $this->gladiators->findActiveForUpdate($schoolId, $entry->gladiatorId)
+                    ?? throw new BusinessRuleException('lineups_incomplete', 'A chosen gladiator is no longer available.');
+                $gladiator = $gladiator->recoveredAt($this->recovery, $now);
+                if ($gladiator->currentHealth < 1) {
+                    throw new BusinessRuleException('gladiator_exhausted', "{$gladiator->name} has no health left to fight.");
+                }
+                $setup = new FighterSetup(
+                    $side, $gladiator->id, $gladiator->name, $gladiator->class, $gladiator->traits,
+                    $gladiator->currentHealth, $gladiator->maxHealth(), $entry->strategy,
+                );
+                $setups[] = $setup;
+                $members[] = ['side' => $side, 'slot' => $entry->slot, 'gladiator' => $gladiator, 'setup' => $setup];
             }
-            $gladiators[$side] = $gladiator;
-            $setups[$side] = new FighterSetup(
-                $side, $gladiator->id, $gladiator->name, $gladiator->class, $gladiator->traits,
-                $gladiator->currentHealth, $gladiator->maxHealth(), $entry->strategy,
-            );
         }
 
         $seed = $this->randomizer->getInt(0, PHP_INT_MAX);
@@ -259,25 +286,27 @@ final class ArenaService
             $now,
         );
 
-        foreach ([0, 1] as $side) {
-            $gladiator = $gladiators[$side];
+        $healthAfter = $result->healthByGladiator();
+        foreach ($members as ['side' => $side, 'slot' => $slot, 'gladiator' => $gladiator, 'setup' => $setup]) {
             $school = $schools[$gladiator->schoolId];
             $arenaResult = ArenaResult::forSide($result, $side);
-            $reward = $this->rewards->for($arenaResult);
+            // The reward is per school, paid once (recorded on the slot 0 row).
+            $reward = $slot === 0 ? $this->rewards->for($arenaResult) : 0;
 
             $this->battles->addParticipant($battleId, [
                 'side' => $side,
+                'slot' => $slot,
                 'school_id' => $school->id,
                 'gladiator_id' => $gladiator->id,
                 'gladiator_name' => $gladiator->name,
                 'gladiator_class' => $gladiator->class->value,
-                'strategy' => $setups[$side]->strategy->value,
+                'strategy' => $setup->strategy->value,
                 'result' => $arenaResult->value,
                 'reward' => $reward,
                 'health_before' => $gladiator->currentHealth,
-                'health_after' => $result->finalHealth[$side],
+                'health_after' => $healthAfter[$gladiator->id],
             ]);
-            $this->gladiators->updateHealth($gladiator->id, $result->finalHealth[$side], $now);
+            $this->gladiators->updateHealth($gladiator->id, $healthAfter[$gladiator->id], $now);
 
             if ($reward > 0) {
                 $balance = $school->balance + $reward;
@@ -311,17 +340,20 @@ final class ArenaService
     {
         $now = $this->clock->now();
         $lineups = [];
-        foreach ($this->requests->entries($request->id) as $entry) {
-            $side = $request->sideOf($entry->schoolId);
-            $gladiator = $this->gladiators->findActive($entry->schoolId, $entry->gladiatorId);
-            if ($side !== null && $gladiator !== null) {
-                $lineups[$side] = ['entry' => $entry, 'gladiator' => $gladiator->recoveredAt($this->recovery, $now)];
+        foreach ($this->requests->entries($request->id) as $schoolId => $lineup) {
+            $side = $request->sideOf($schoolId);
+            foreach ($lineup as $entry) {
+                $gladiator = $this->gladiators->findActive($entry->schoolId, $entry->gladiatorId);
+                if ($side !== null && $gladiator !== null) {
+                    $lineups[$side][] = ['entry' => $entry, 'gladiator' => $gladiator->recoveredAt($this->recovery, $now)];
+                }
             }
         }
 
         return new ArenaRequestView(
             $request,
             $request->sideOf($viewerSchoolId),
+            $this->teamSize($request),
             $lineups,
             $request->status === ArenaRequest::FOUGHT ? $this->battles->idForRequest($request->id) : null,
         );
