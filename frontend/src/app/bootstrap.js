@@ -269,7 +269,12 @@ function currentPage() {
   const { name, params } = route.getState();
   switch (name) {
     case 'school':
-      return SchoolPage({ schoolState: school.getState(), onRetry: reload.school });
+      return SchoolPage({
+        schoolState: school.getState(),
+        rosterState: roster.getState(),
+        arenaState: arena.getState(),
+        onRetry: reload.school,
+      });
     case 'gladiators':
       return RosterPage({ rosterState: roster.getState(), schoolState: school.getState(), onRetry: reload.roster });
     case 'gladiator':
@@ -594,6 +599,8 @@ const router = createRouter({
     switch (match.name) {
       case 'school':
         reload.school();
+        reload.roster();
+        reload.arena();
         break;
       case 'gladiators':
         reload.school();

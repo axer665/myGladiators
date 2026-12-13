@@ -27,3 +27,20 @@ export function HealthBar({ current, max }) {
     h('span', { class: 'health__text' }, `${current} / ${max}`),
   );
 }
+
+/** Classes with their own portrait in /static/assets/classes/. */
+const PORTRAITS = new Set(['murmillo', 'secutor', 'dimachaerus', 'thraex', 'hoplomachus', 'retiarius', 'provocator']);
+
+/**
+ * The class's portrait (an SVG file). Decorative: the class name is always shown next to it.
+ */
+export function ClassPortrait(gladiatorClass, size = 56) {
+  const file = PORTRAITS.has(gladiatorClass.id) ? gladiatorClass.id : 'unknown';
+  return h('img', {
+    class: 'portrait',
+    src: `/static/assets/classes/${file}.svg`,
+    alt: '',
+    width: String(size),
+    height: String(size),
+  });
+}

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="An arena at sunset">
+  <rect width="960" height="200" fill="#FAC775"/>
+  <rect width="960" height="64" fill="#EF9F27"/>
+  <circle cx="770" cy="82" r="40" fill="#F0997B"/>
+  <path d="M80 150 V84 Q480 34 880 84 V150 Z" fill="#854F0B"/>
+  <path d="M80 84 Q480 34 880 84 V94 Q480 46 80 94 Z" fill="#633806"/>
+  <g fill="#412402">
+    <path d="M112 150v-28a12 12 0 0 1 24 0v28z"/><path d="M164 150v-31a12 12 0 0 1 24 0v31z"/><path d="M216 150v-34a12 12 0 0 1 24 0v34z"/><path d="M268 150v-36a12 12 0 0 1 24 0v36z"/><path d="M320 150v-37a12 12 0 0 1 24 0v37z"/><path d="M372 150v-38a12 12 0 0 1 24 0v38z"/><path d="M424 150v-38a12 12 0 0 1 24 0v38z"/><path d="M476 150v-38a12 12 0 0 1 24 0v38z"/><path d="M528 150v-38a12 12 0 0 1 24 0v38z"/><path d="M580 150v-37a12 12 0 0 1 24 0v37z"/><path d="M632 150v-36a12 12 0 0 1 24 0v36z"/><path d="M684 150v-34a12 12 0 0 1 24 0v34z"/><path d="M736 150v-31a12 12 0 0 1 24 0v31z"/><path d="M788 150v-28a12 12 0 0 1 24 0v28z"/>
+    <path d="M140 98v-9a8 8 0 0 1 16 0v9z"/><path d="M220 90v-9a8 8 0 0 1 16 0v9z"/><path d="M300 84v-9a8 8 0 0 1 16 0v9z"/><path d="M380 80v-9a8 8 0 0 1 16 0v9z"/><path d="M460 79v-9a8 8 0 0 1 16 0v9z"/><path d="M540 80v-9a8 8 0 0 1 16 0v9z"/><path d="M620 84v-9a8 8 0 0 1 16 0v9z"/><path d="M700 90v-9a8 8 0 0 1 16 0v9z"/><path d="M780 98v-9a8 8 0 0 1 16 0v9z"/>
+  </g>
+  <rect y="150" width="960" height="50" fill="#FAEEDA"/>
+  <g fill="#412402" stroke="#412402" stroke-linecap="round">
+    <circle cx="430" cy="140" r="6" stroke="none"/><path d="M425 146h10l3 22h-16z" stroke="none"/><path d="M437 150l20-12" stroke-width="2.5"/>
+    <circle cx="530" cy="140" r="6" stroke="none"/><path d="M525 146h10l3 22h-16z" stroke="none"/><path d="M524 150l-18-22" stroke-width="2.5"/><path d="M506 128l-4-5m4 5l-6-1m6 1l-1-6" stroke-width="2" fill="none"/>
+  </g>
+</svg>

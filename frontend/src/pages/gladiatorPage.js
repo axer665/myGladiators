@@ -1,6 +1,6 @@
 import { h } from '../core/vdom/vdom.js';
 import { ResourceView, SchoolTabs } from '../components/resource.js';
-import { ClassBadge, HealthBar, TraitList } from '../components/gladiator.js';
+import { ClassBadge, ClassPortrait, HealthBar, TraitList } from '../components/gladiator.js';
 import { findGladiator } from '../features/gladiators/rosterStore.js';
 import { formatDate } from '../features/shared/format.js';
 import { ActionError } from '../components/arena.js';
@@ -36,7 +36,8 @@ export function GladiatorPage({
 
       const releasing = releaseState.pendingId === gladiator.id;
       return h('article', { class: 'gladiator' },
-        h('header', { class: 'page-header' },
+        h('header', { class: 'page-header gladiator__header' },
+          ClassPortrait(gladiator.class, 96),
           h('h1', null, gladiator.name),
           ClassBadge(gladiator.class),
         ),

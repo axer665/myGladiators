@@ -1,6 +1,6 @@
 import { h } from '../core/vdom/vdom.js';
 import { ResourceView, SchoolTabs } from '../components/resource.js';
-import { ClassBadge, HealthBar, TraitList } from '../components/gladiator.js';
+import { ClassBadge, ClassPortrait, HealthBar, TraitList } from '../components/gladiator.js';
 
 /**
  * @param {{ rosterState: object, schoolState: object, onRetry: () => void }} props
@@ -21,8 +21,13 @@ export function RosterPage({ rosterState, schoolState, onRetry }) {
       )
       : h('ul', { class: 'card-grid' },
         gladiators.map((gladiator) => h('li', { key: gladiator.id, class: 'card' },
-          h('a', { class: 'card__title', href: `/school/gladiators/${gladiator.id}`, 'data-link': true }, gladiator.name),
-          ClassBadge(gladiator.class),
+          h('div', { class: 'card__identity' },
+            ClassPortrait(gladiator.class, 56),
+            h('div', null,
+              h('a', { class: 'card__title', href: `/school/gladiators/${gladiator.id}`, 'data-link': true }, gladiator.name),
+              ClassBadge(gladiator.class),
+            ),
+          ),
           HealthBar(gladiator.health),
           TraitList(gladiator.traits),
         )),

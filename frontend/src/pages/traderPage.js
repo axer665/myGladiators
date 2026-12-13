@@ -1,6 +1,6 @@
 import { h } from '../core/vdom/vdom.js';
 import { ResourceView, SchoolTabs } from '../components/resource.js';
-import { ClassBadge, TraitList } from '../components/gladiator.js';
+import { ClassBadge, ClassPortrait, TraitList } from '../components/gladiator.js';
 import { formatCoins, formatTime } from '../features/shared/format.js';
 
 /**
@@ -40,8 +40,13 @@ function OfferCard(offer, currency, pendingOfferId, onBuy) {
   const buying = pendingOfferId === offer.id;
 
   return h('li', { key: offer.id, class: { card: true, 'card--sold': offer.sold } },
-    h('span', { class: 'card__title' }, offer.name),
-    ClassBadge(offer.class),
+    h('div', { class: 'card__identity' },
+      ClassPortrait(offer.class, 56),
+      h('div', null,
+        h('span', { class: 'card__title' }, offer.name),
+        ClassBadge(offer.class),
+      ),
+    ),
     TraitList(offer.traits),
     h('p', { class: 'card__price' }, formatCoins(offer.price, currency)),
     h('button', {

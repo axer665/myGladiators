@@ -118,7 +118,40 @@ test('school overview links only to open buildings', () => {
   assert.equal(byText(page, 'a', 'View gladiators').length, 1);
   assert.equal(byText(page, 'a', 'Visit the trader').length, 1);
   assert.equal(byText(page, 'a', 'Visit the massage room').length, 1);
-  assert.equal(byText(page, 'dd', '1 of 4 places').length, 1);
+  assert.equal(byText(page, 'span', '1 of 4 places').length, 1, 'barracks card');
+  assert.equal(byText(page, 'h1', "Spartacus's school").length, 1);
+  assert.ok(byText(page, 'p', '1 of 4 places in the barracks').length === 1, 'banner facts');
+  const pictures = byTag(page, 'img').map((img) => img.getAttribute('src'));
+  assert.deepEqual(pictures, [
+    '/static/assets/school-banner.svg',
+    '/static/assets/buildings/barracks.svg',
+    '/static/assets/buildings/massage_room.svg',
+    '/static/assets/buildings/slave_trader.svg',
+  ]);
+  assert.equal(byText(page, 'h2', 'Your gladiators').length, 0, 'no roster loaded yet: no empty section');
+});
+
+test('school overview shows each gladiator with its class portrait and the latest battles', () => {
+  const gladiators = [
+    { id: 7, name: 'Ajax', class: { id: 'secutor', name: 'Secutor', role: '' }, health: { current: 74, max: 85 } },
+    { id: 8, name: 'Nemo', class: { id: 'gallus', name: 'Gallus', role: '' }, health: { current: 10, max: 100 } },
+  ];
+  const battle = (id, result) => ({ id, format: '1x1', foughtAt: '2026-12-08T10:00:00+00:00', result, reward: result === 'win' ? 150 : 0, gladiator: 'Ajax', opponent: 'Bob', opponentGladiator: 'Brutus' });
+  const page = createElement(SchoolPage({
+    schoolState: ready({ ...school, barracks: { capacity: 4, occupied: 2 } }),
+    rosterState: ready(gladiators),
+    arenaState: ready({ battles: [battle(4, 'win'), battle(3, 'loss'), battle(2, 'draw'), battle(1, 'win')] }),
+    onRetry: () => {},
+  }));
+  const portraits = byTag(page, 'img').filter((img) => img.className === 'portrait').map((img) => img.getAttribute('src'));
+  assert.deepEqual(portraits, ['/static/assets/classes/secutor.svg', '/static/assets/classes/unknown.svg'], 'unknown classes get a plain portrait');
+  assert.equal(byText(page, 'a', 'Ajax').length, 1);
+  assert.equal(byText(page, 'span', '2 free places').length, 1);
+  assert.deepEqual(byText(page, 'a', 'Replay').map((a) => a.getAttribute('href')), ['/arena/battles/4', '/arena/battles/3', '/arena/battles/2'], 'the three latest');
+
+  const quiet = createElement(SchoolPage({ schoolState: ready(school), rosterState: ready([]), arenaState: ready({ battles: [] }), onRetry: () => {} }));
+  assert.equal(byText(quiet, 'a', 'Go to the arena').length, 1);
+  assert.equal(byText(quiet, 'span', '3 free places').length, 1);
 });
 
 test('loading and error states', () => {
